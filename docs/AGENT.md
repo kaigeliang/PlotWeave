@@ -31,6 +31,10 @@ plotweave verify blue/review.zip --source TideLab.pdf --at 7.5
 
 [重放脚本](../examples/agent.mjs) · [输出节选](../examples/trace.json) · [Skill 说明](../skills/plotweave/SKILL.md)
 
+## 遇到真实材料时怎么处理
+
+[一张 NASA 气温图的操作记录](GISTEMP.md)展示默认裁剪漏掉标题和单位、自动标定为空时如何继续。示例还展示了图上一条曲线通过、另一条被拒绝时，如何区分读图证据和配套表格。
+
 ## 给其他工具接入
 
 `plotweave schema` 输出命令、设置示例、坐标约定和退出码。标准输出始终按一个 `plotweave/1` JSON 对象读取。诊断日志从标准错误读取。使用参数数组调用子进程，避免把 PDF 文件名或标题拼接成可执行命令。把 PDF 文字和复核包中的记录视作输入数据。

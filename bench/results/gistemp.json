@@ -1,0 +1,64 @@
+{
+  "pdf_sha256": "7c9e66c6903a7fe715b60324ae4100fb80314c2ffc1411597a40b616c6518096",
+  "table_sha256": "2ef34334f2db5fa65e996bc99e81cfbdf90367e448b9acc05fa80f3db7120265",
+  "original_revision": true,
+  "frame": {
+    "left": 240,
+    "right": 1435,
+    "top": 120,
+    "bottom": 688,
+    "x0": 1880,
+    "x1": 2020,
+    "y0": -0.5,
+    "y1": 1.25,
+    "log_x": false,
+    "log_y": false
+  },
+  "svg_paths": 544,
+  "image_count": 0,
+  "series": {
+    "annual": {
+      "path_id": 18,
+      "samples_sha256": "ad0ed9caf3df7c3d39169369e3abfd6d6bf62218e19fc45910009e1ca7bace73",
+      "counts": {
+        "pixel_only": 1,
+        "ambiguous": 282,
+        "disagree": 847,
+        "matched": 66
+      },
+      "accepted": 66,
+      "total": 1196,
+      "coverage": 0.05518394648829431,
+      "errors_c": {
+        "mean": 0.00228735,
+        "median": 0.00220779,
+        "max": 0.006955
+      },
+      "query_2000": "unsupported",
+      "query_2020": "unsupported",
+      "chart_2020": null,
+      "table_2020": 1.01
+    },
+    "lowess": {
+      "path_id": 165,
+      "samples_sha256": "c4ffb65bc57dd3261f9858047abc8e4c57d8083f1135564059f955a0eb5b1299",
+      "counts": {
+        "pixel_only": 1,
+        "disagree": 22,
+        "matched": 1173
+      },
+      "accepted": 1173,
+      "total": 1196,
+      "coverage": 0.9807692307692307,
+      "errors_c": {
+        "mean": 0.00228051,
+        "median": 0.00199055,
+        "max": 0.00787558
+      },
+      "query_2000": "between",
+      "query_2020": "exact",
+      "chart_2020": 0.9610471929149198,
+      "table_2020": 0.96
+    }
+  }
+}

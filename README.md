@@ -28,6 +28,8 @@ Agent 取出五张 SVG，标出两张含位图的文件。6.5 小时两侧，路
 
 上面是实际 CLI 调用和输出的节选。用 [相同 PDF](examples/TideLab.pdf) 和 [四步脚本](examples/agent.mjs) 可以离线重跑，对照 [这次的记录](examples/trace.json)。脚本不需要模型密钥。想了解它和让 Agent 看图重画的差异，见 [六张图的直接对照](docs/WHY.md)。
 
+**换成真实图表呢？** 在 [NASA 气温图的复核案例](docs/GISTEMP.md) 里，Agent 先发现默认选区漏掉了纵轴单位，随后查出红线是平滑趋势。2020 年的黑色年均值未通过读图核对，最终从原始配套表查得。案例附实际命令、覆盖率和失败记录。
+
 ## 立即试用
 
 下载 [PlotWeave 0.1.0 完整包](https://github.com/kaigeliang/PlotWeave/releases/download/v0.1.0/PlotWeave-0.1.0.zip)，解压后进入包含本 README 的目录。想先看结果，可以直接打开 `examples/TideLab/Report.pdf`，按[案例指引](examples/CASE.md)对照原件。
