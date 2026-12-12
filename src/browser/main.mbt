@@ -94,3 +94,10 @@ pub fn basic(input : String, w : Double, h : Double) -> String {
     @plotweave.Invalid(message) => error(message)
   }
 }
+
+///|
+pub fn heatmap(a : Bytes, b : Bytes) -> Bytes {
+  @plotweave.difference_map(a, b) catch {
+    _ => b""
+  }
+}

@@ -14,6 +14,7 @@ options(
         "detect",
         "vectorize",
         "metrics",
+        "heatmap",
         "suggest",
         "basic",
       ],

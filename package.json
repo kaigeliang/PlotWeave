@@ -8,6 +8,7 @@
     "test": "bash scripts/test.sh"
   },
   "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2",
     "fflate": "0.8.2",
     "mupdf": "1.28.6"
   },

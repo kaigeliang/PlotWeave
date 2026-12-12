@@ -13,15 +13,16 @@ const contract={
   tool:'plotweave',version:'0.1.0',schema:'plotweave/1',
   commands:{
     inspect:'INPUT [--page N] [--panels] [--crop L,T,R,B]',
-    extract:'INPUT --out NEW_DIR [--page N] [--figure N | --crop L,T,R,B] [--panels] [--format svg|png|mono|layers] [--colors 2..16] [--level -1..255] [--exact]',
+    extract:'INPUT --out NEW_DIR [--page N] [--figure N | --crop L,T,R,B] [--panels] [--format svg|png|mono|layers] [--colors 2..16] [--level -1..255] [--exact] [--check] [--max-mae 0..255] [--require-vector]',
     audit:'INPUT --out NEW_DIR --page N (--figure N | --crop L,T,R,B) [--path ID | --pixels] [--config SETTINGS.json] [--tolerance 4..180] [--color RRGGBB] [--require-complete]',
     verify:'REVIEW.zip',
     schema:'print the CLI contract, coordinate conventions and exit codes'
   },
   coordinates:'One-based pages and figures. Crops are PDF points (image pixels for PNG/JPEG), top-left origin, exclusive right/bottom. Calibration frame, masks and anchors use inclusive rendered pixel indices.',
   settings:{frame:{left:0,top:0,right:299,bottom:199,x0:0,x1:12,y0:0,y1:100,log_x:false,log_y:false},color:2120926,tolerance:65,anchors:[],masks:[]},
+  svgCheck:'--check writes the reference, independent resvg render and absolute RGB difference heatmap. --max-mae implies --check. --require-vector flags SVG image elements; tracing is approximate.',
   policy:'The CSV value is blank for unverified or manual samples. In raster mode stable means tolerance-stable only. Curves are drawn geometry, not raw experiments.',
-  exit:{0:'completed; inspect coverage and warnings',1:'partial extraction or replay mismatch',2:'invalid input, selection or I/O',3:'manual review required by --require-complete or missing calibration'}
+  exit:{0:'completed; inspect coverage and warnings',1:'partial extraction or replay mismatch',2:'invalid input, selection or I/O',3:'manual review required by --require-complete or missing calibration / SVG check policy'}
 };
 const sha=data=>createHash('sha256').update(data).digest('hex');
 const emit=(status,data={},code=0)=>{
@@ -75,7 +76,7 @@ function verify(data) {
 const selection=['page','figure','crop','panels'];
 const allowed={
   inspect:['page','panels','crop'],
-  extract:[...selection,'out','format','colors','level','exact'],
+  extract:[...selection,'out','format','colors','level','exact','check','max-mae','require-vector'],
   audit:[...selection,'out','path','config','tolerance','color','pixels','require-complete'],
   verify:[]
 };
@@ -85,7 +86,7 @@ function options(cmd,args) {
     const k=args.shift();
     if(!k.startsWith('--')||!allowed[cmd].includes(k.slice(2))||k.slice(2) in opts)fail('unknown or duplicate option '+k);
     const name=k.slice(2);
-    if(['panels','pixels','exact','require-complete'].includes(name))opts[name]=true;
+    if(['panels','pixels','exact','require-complete','check','require-vector'].includes(name))opts[name]=true;
     else{
       if(!args.length||args[0].startsWith('--'))fail('missing value for '+k);
       const value=args.shift();
@@ -93,7 +94,13 @@ function options(cmd,args) {
         const n=Number(value);
         if(!Number.isSafeInteger(n)||(name!=='level'&&n<=0))fail('invalid '+k);
         opts[name]=n;
-      }else opts[name]=value;
+      }else if(name==='max-mae'){
+        if(!value.trim()||!(Number(value)>=0&&Number(value)<=255))fail('invalid --max-mae');
+        opts[name]=Number(value);
+      }else {
+        if(!value.trim())fail('empty '+k);
+        opts[name]=value
+      }
     }
   }
   if(opts.panels&&opts.crop)fail('--panels and --crop cannot be combined');
@@ -108,6 +115,9 @@ function options(cmd,args) {
   if(opts.level!==undefined&&(opts.level< -1||opts.level>255||opts.format!=='mono'))fail('--level -1..255 requires mono');
   if(opts.exact&&!['mono','layers'].includes(opts.format))fail('--exact applies only to tracing');
   if(opts.color&&!/^[0-9a-f]{6}$/i.test(opts.color))fail('expected six hex digits');
+  if(opts['max-mae']!==undefined)opts.check=true;
+  if((opts.check||opts['require-vector'])&&opts.format==='png')fail('SVG checks do not apply to PNG output');
+  if(opts.tolerance&&(opts.tolerance<4||opts.tolerance>180))fail('expected --tolerance 4..180');
   return opts
 }
 function crop(str,w,h){
@@ -124,7 +134,7 @@ function rasterCrop(v,r){
   }
   return {w,h,data,scale:1}
 }
-function main(args){
+async function main(args){
   const cmd=args.shift();
   if(cmd==='--version')return emit('ok',{version:contract.version});
   if(['schema','--help','-h'].includes(cmd)||!cmd)return emit('ok',contract);
@@ -149,6 +159,7 @@ function main(args){
     fs.writeFileSync(join(opts.out,name),raw,{flag:'wx'});
   };
   const configuration=opts.config?JSON.parse(fs.readFileSync(opts.config,'utf8')):null;
+  const check=opts.check?(await import('./render-check.mjs')).renderCheck:null;
   let review=false;
   for(let n=opts.page||1;n<=(opts.page||total);n++){
     let p;
@@ -166,7 +177,8 @@ function main(args){
         const cap=Math.min(4,1540/Math.max(r.r-r.l,r.b-r.t)),scale=cap>=2?Math.floor(cap):cap;
         const v=p?{w:Math.ceil((r.r-r.l)*scale),h:Math.ceil((r.b-r.t)*scale),scale}:null;
         const {frame,paths}=p?tools.selection(layout,r,v):{frame:null,paths:[]};
-        const view=()=>p?tools.render(p,layout,r,scale):rasterCrop(raster,r);
+        let cache;
+        const view=()=>cache??=(p?tools.render(p,layout,r,scale):rasterCrop(raster,r));
         if(cmd==='inspect'){
           const {w,h}=v||{w:Math.ceil(r.r)-Math.floor(r.l),h:Math.ceil(r.b)-Math.floor(r.t)};
           Object.assign(item,{w,h,frame,pathCount:paths.length,paths:paths.slice(0,80).map(({id,color,segs,dashed})=>({id,color:color.toString(16).padStart(6,'0'),segments:segs.length,dashed}))});
@@ -180,13 +192,35 @@ function main(args){
               if(!p)fail('for a bitmap choose mono, layers or png');
               ({svg,stats}=tools.exportSVG(p,layout,r));
             }else{
-              const k=Math.min(scale,(format==='mono'?1500:950)/Math.max(r.r-r.l,r.b-r.t));
-              const image=p?tools.render(p,layout,r,k):view();
-              if(image.w>1536||image.h>1536)fail('use a smaller crop for bitmap tracing (1536 px maximum per side)');
+              const image=view();
               svg=core.vectorize(image.data,image.w,image.h,format==='mono'?1:opts.colors||8,opts.level??-1,!opts.exact);
               if(!svg.startsWith('<svg'))fail(JSON.parse(svg).error)
             }
             Object.assign(item,{stats,images:(svg.match(/<image\b/g)||[]).length,paths:(svg.match(/<path\b/g)||[]).length});
+            item.flags=[];
+            if(item.images)item.flags.push('embedded_images');
+            if(stats?.partialImages||stats?.partialText)item.flags.push('cross_boundary_objects');
+            if(format!=='svg'){
+              item.flags.push('approximate_trace');
+              const size=svg.match(/viewBox="0 0 (\d+) (\d+)"/);
+              if(size)item.tracingGrid=[Number(size[1]),Number(size[2])];
+            }
+            item.sha256=sha(svg);
+            if(opts['require-vector']&&item.images)review=true;
+            if(check){
+              const raw=view(),{metrics,rendered,difference}=check(svg,raw,core);
+              item.check=metrics;
+              if(!metrics.inputInk||!metrics.outputInk){
+                item.flags.push('low_or_blank_ink');review=true;
+              }
+              if(metrics.mae>opts['max-mae']){
+                item.flags.push('mae_exceeded');review=true;
+              }
+              item.evidence=[name+'-reference.png',name+'-render.png',name+'-diff.png'];
+              save(item.evidence[0],pngBytes(raw));
+              save(item.evidence[1],rendered);
+              save(item.evidence[2],pngBytes({...raw,data:difference}));
+            }
             save(file,svg)
           }
           Object.assign(item,{file,format})
@@ -232,7 +266,7 @@ function main(args){
     save('manifest.json',JSON.stringify(report,null,2)+'\n')
   }
   if(report.errors.length)return emit('partial',report,1);
-  if(review&&opts['require-complete'])return emit('review_required',report,3);
+  if((review||(cmd==='extract'&&!report.items.length))&&(opts['require-complete']||opts['require-vector']||opts['max-mae']!==undefined))return emit('review_required',report,3);
   emit(review?'review':report.items.length?'ok':'empty',report);
 }
-try{main(process.argv.slice(2))}catch(e){emit('error',{message:e.message||String(e)},e.exit||2)}
+try{await main(process.argv.slice(2))}catch(e){emit('error',{message:e.message||String(e)},e.exit||2)}

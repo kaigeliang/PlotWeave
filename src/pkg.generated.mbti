@@ -10,6 +10,8 @@ pub fn audit(Bytes, Int, Int, Settings, segments? : Array[Array[Double]]) -> Aud
 
 pub fn compare_pixels(Bytes, Bytes) -> Json raise Invalid
 
+pub fn difference_map(Bytes, Bytes) -> Bytes raise Invalid
+
 pub fn infer(Array[Array[Double]], Array[Array[Double]], Int, Int) -> Frame?
 
 pub fn locate(Array[Mark], Double, Double) -> Array[Mark] raise Invalid

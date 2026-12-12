@@ -251,10 +251,7 @@ async function rerender(svg,c) {
     g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(image,0,0,c.width,c.height);
     const a=bytes(c),b=bytes(out),metrics=JSON.parse(core.metrics(a,b));
     const diff=canvas(c.width,c.height),d=ctx(diff).createImageData(c.width,c.height);
-    for(let i=0;i<a.length;i+=4) {
-      const delta=Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));
-      d.data[i]=17+delta*1.6;d.data[i+1]=36+delta*.68;d.data[i+2]=55+delta*.25;d.data[i+3]=255;
-    }
+    d.data.set(core.heatmap(a,b));
     ctx(diff).putImageData(d,0,0);
     return {out,diff,metrics};
   }finally{URL.revokeObjectURL(url)}
