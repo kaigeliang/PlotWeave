@@ -44,6 +44,7 @@ pub(all) struct Audit {
 }
 pub fn Audit::csv(Self) -> String
 pub fn Audit::curve_svg(Self, Int32, Int32, Int32) -> String raise Invalid
+pub fn Audit::query(Self, Double) -> Lookup raise Invalid
 pub fn Audit::ranges(Self) -> Array[ReviewRange]
 pub fn Audit::to_json(Self) -> @json.Json
 
@@ -74,6 +75,15 @@ pub fn Frame::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.Jso
 pub fn Frame::to_json(Self) -> @json.Json
 pub fn Frame::x_value(Self, Double) -> Double
 pub fn Frame::y_value(Self, Double) -> Double
+
+#derive(@json.ToJson)
+pub(all) struct Lookup {
+  requested : Double
+  status : String
+  value : Double?
+  samples : Array[Sample]
+}
+pub fn Lookup::to_json(Self) -> @json.Json
 
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct Mark {

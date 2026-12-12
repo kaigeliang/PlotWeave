@@ -12,6 +12,31 @@ pub fn inspect_trace(
   input : String,
   path : String,
 ) -> String {
+  run_audit(rgba, w, h, input, path, None)
+}
+
+///|
+#export_name("inspect_at")
+pub fn inspect_at(
+  rgba : Bytes,
+  w : Int32,
+  h : Int32,
+  input : String,
+  path : String,
+  x : Double,
+) -> String {
+  run_audit(rgba, w, h, input, path, Some(x))
+}
+
+///|
+fn run_audit(
+  rgba : Bytes,
+  w : Int32,
+  h : Int32,
+  input : String,
+  path : String,
+  request : Double?,
+) -> String {
   guard path.length() <= 16000000 else { return error("oversized path") }
   let raw = @json.parse(path) catch { _ => return error("invalid path") }
   let segments : Array[Array[Double]] = @json.from_json(raw) catch {
@@ -20,7 +45,12 @@ pub fn inspect_trace(
   try {
     let cfg = @plotweave.parse_settings(input)
     let result = @plotweave.audit(rgba, w, h, cfg, segments~)
+    let lookup = match request {
+      Some(x) => Some(result.query(x))
+      None => None
+    }
     Json::object({
+      "query": ToJson::to_json(lookup),
       "report": result.to_json(),
       "csv": ToJson::to_json(result.csv()),
       "ranges": ToJson::to_json(result.ranges()),

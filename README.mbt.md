@@ -45,6 +45,7 @@ test "verify a gap without inventing a value" {
   assert_eq(a.samples[2].vector, Some(5.0))
   assert_eq(a.samples[2].value, None)
   assert_eq(a.samples[2].status, "path_only")
+  assert_eq(a.query(4.5).status, "unsupported")
 }
 ```
 
@@ -53,6 +54,7 @@ test "verify a gap without inventing a value" {
 - Input bytes are row-major straight-alpha RGBA, interpreted on white. Origin is top left. Bounds in `Frame` are inclusive. X increases toward `x1` on the right, Y toward `y1` at the top. Reversed axes are valid. Both endpoints of logarithmic axes must be positive.
 - Supply segments as `[x0,y0,x1,y1]` or cubic `[x0,y0,c1x,c1y,c2x,c2y,x1,y1]` in the same pixel space. Omitting them enables pixel-only stability checks. These recover drawn geometry, never the underlying measurements.
 - `Audit::csv` separates the selected value, raw observations, manual notes and reason for abstention. Missing or ambiguous values remain empty. Never interpret the acceptance rate as a statistical confidence score.
+- `Audit::query` returns the exact sample or both immediate neighbors in ascending X order. A withheld neighbor is preserved. Only a supported exact match gets a value.
 - `Audit::curve_svg` draws a transparent path for each accepted interval. `Audit::ranges` orders the unsupported intervals by length for review.
 - `locate` consumes top-left page marks with exclusive right and bottom. Kinds 0 to 4 denote graphics, images, text, figure captions and table captions. It returns region proposals. The host provides the page primitives.
 - `@ink.trace_fitted` outputs vector contours with an explicit maximum grid size. One color selects threshold tracing. Two to sixteen select palette layers. Use `level = -1` to choose Otsu. Smoothing is optional.
