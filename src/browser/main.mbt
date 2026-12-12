@@ -23,6 +23,8 @@ pub fn inspect_trace(
     Json::object({
       "report": result.to_json(),
       "csv": ToJson::to_json(result.csv()),
+      "ranges": ToJson::to_json(result.ranges()),
+      "curve": ToJson::to_json(result.curve_svg(w, h, cfg.color)),
     }).stringify()
   } catch {
     @plotweave.Invalid(message) => error(message)

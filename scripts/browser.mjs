@@ -42,8 +42,11 @@ try{
   const csv=await get('#csv','trace.csv');
   assert.equal(csv.toString().trim().split('\n').length,994);
   assert.equal(csv.toString().match(/,path_only,/g).length,86);
+  const layer=await get('#curve','accepted.svg');
+  assert.equal(layer.toString().match(/<path /g).length,2);
   const review=unzipSync(await get('#bundle','review.zip'));
   assert.equal(Buffer.from(review['samples.csv']).toString(),csv.toString());
+  assert.deepEqual(Buffer.from(review['accepted.svg']),layer);
   write(dir+'figure.png',review['figure.png']);
   await click('[data-tool=point]');await p.click('#chart',{position:{x:160,y:95}});
   assert((await p.locator('#score').innerText()).includes('906'));

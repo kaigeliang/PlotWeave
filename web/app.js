@@ -172,14 +172,7 @@ function analyze() {
   if(data.error)throw Error(data.error);
   result=data;
   const {samples,accepted,review,missing}=result.report;
-  runs=[];
-  for(const [i,s] of samples.entries()){
-    if(good(s))continue;
-    const last=runs.at(-1);
-    if(!last||last.status!==s.status||last.end!==i-1)runs.push({start:i,end:i,status:s.status});
-    else last.end=i;
-  }
-  runs.sort((a,b)=>(b.end-b.start)-(a.end-a.start));
+  runs=data.ranges.map(r=>({start:r.first_column-cfg.frame.left,end:r.last_column-cfg.frame.left,status:r.status}));
   for(const r of runs)if(r.start===0||r.end===samples.length-1)for(let i=r.start;i<=r.end;i++)samples[i].edge=true;
   focus=runs.length?Math.floor((runs[0].start+runs[0].end)/2):Math.floor(samples.length/2);
   locked=false;
@@ -322,18 +315,18 @@ async function digest(data){return Array.from(new Uint8Array(await crypto.subtle
 async function bundle() {
   const image=await png(raw);
   const original=mode==='replay'&&index===0?originRecord:{source:filename,sourceHash,page:pageNo+1,rect:current};
-  const payload={imageHash:await digest(image),csvHash:await digest(enc.encode(result.csv)),version:1,...original,width:raw.width,height:raw.height,
+  const payload={svgHash:await digest(enc.encode(result.curve)),imageHash:await digest(image),csvHash:await digest(enc.encode(result.csv)),version:1,...original,width:raw.width,height:raw.height,
     settings:cfg,path:paths[sel]||null,history:history.map(h=>({settings:h.cfg,pathId:paths[h.sel]?.id??null})),report:result.report};
   const record=pretty(payload);
   if(image.length>40000000||record.length>40000000)throw Error('复核包过大，请缩小选区');
-  const packageBytes=fflate.zipSync({'figure.png':image,'audit.json':record,'samples.csv':enc.encode(result.csv),
+  const packageBytes=fflate.zipSync({'accepted.svg':enc.encode(result.curve),'figure.png':image,'audit.json':record,'samples.csv':enc.encode(result.csv),
     'README.txt':enc.encode('PlotWeave 0.1\nOpen the ZIP using 从复核包恢复. Pixel and path positions are in figure.png coordinates. value is withheld for every row requiring review. Numeric sampling of a drawn curve is not original experimental data.\n')},{level:5});
   if(packageBytes.length>30000000)throw Error('复核包过大，请缩小选区');
   download(base()+'-audit.zip',packageBytes,'application/zip')
 }
 async function restore(file) {
   if(file.size>30000000)throw Error('复核包过大');
-  const archive=fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:f=>['figure.png','audit.json','samples.csv'].includes(f.name)&&f.originalSize<40000000});
+  const archive=fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:f=>['figure.png','audit.json','samples.csv','accepted.svg'].includes(f.name)&&f.originalSize<40000000});
   const d=JSON.parse(dec.decode(archive['audit.json']));
   if(d.version!==1||!archive['figure.png'])throw Error('无法识别的复核包');
   if(!Array.isArray(d.report?.samples)||d.report.samples.length>8192||!archive['samples.csv'])throw Error('复核包内容不完整');
@@ -342,6 +335,8 @@ async function restore(file) {
   if(c.width!==d.width||c.height!==d.height)throw Error('图像尺寸不匹配');
   const replay=JSON.parse(core.inspect_trace(bytes(c),c.width,c.height,JSON.stringify(d.settings),JSON.stringify(d.path?.segs||[])));
   if(replay.error)throw Error(replay.error);
+  const filtered=archive['accepted.svg'];
+  if((filtered||d.svgHash)&&(!filtered||d.svgHash!==await digest(filtered)||replay.curve!==dec.decode(filtered)))throw Error('核对曲线 SVG 与重算结果不同');
   if(d.path && (!Number.isInteger(d.path.id)||!Array.isArray(d.path.segs)||!Number.isInteger(d.path.color)))throw Error('路径字段不完整');
   const sourceName=typeof d.source==='string'?d.source.slice(0,120):'figure.png';
   await load(archive['figure.png'],'复核 · '+sourceName,false);
@@ -435,6 +430,7 @@ $('saveCheck').onclick=()=>task('打包回渲证据',async()=>{
     'check.json':pretty({filename,page:pageNo+1,rect:current,method,stats,info,metrics})});
 });
 $('batch').onclick=()=>task('批量提取',batch);
+$('curve').onclick=()=>download(base()+'-accepted.svg',result.curve,'image/svg+xml');
 $('csv').onclick=()=>download(base()+'.csv',result.csv,'text/csv');
 $('bundle').onclick=()=>task('打包复核材料',bundle);
 $('restore').onclick=()=>$('auditFile').click();

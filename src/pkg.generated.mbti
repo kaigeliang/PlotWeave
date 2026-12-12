@@ -43,6 +43,8 @@ pub(all) struct Audit {
   mode : String
 }
 pub fn Audit::csv(Self) -> String
+pub fn Audit::curve_svg(Self, Int32, Int32, Int32) -> String raise Invalid
+pub fn Audit::ranges(Self) -> Array[ReviewRange]
 pub fn Audit::to_json(Self) -> @json.Json
 
 #derive(@json.FromJson, @json.ToJson)
@@ -83,6 +85,17 @@ pub(all) struct Mark {
 }
 pub fn Mark::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Mark::to_json(Self) -> @json.Json
+
+#derive(@json.ToJson)
+pub(all) struct ReviewRange {
+  status : String
+  first_column : Int32
+  last_column : Int32
+  first_x : Double
+  last_x : Double
+  count : Int32
+}
+pub fn ReviewRange::to_json(Self) -> @json.Json
 
 #derive(@json.ToJson)
 pub(all) struct Sample {

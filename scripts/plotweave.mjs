@@ -71,16 +71,17 @@ function sourceEvidence(file,d,v){
 }
 function verify(data,original) {
   if(data.length>30000000)fail('review package exceeds 30 MB');
-  const files=unzipSync(data,{filter:f=>['figure.png','audit.json','samples.csv'].includes(f.name)&&f.originalSize<=40000000});
+  const files=unzipSync(data,{filter:f=>['figure.png','audit.json','samples.csv','accepted.svg'].includes(f.name)&&f.originalSize<=40000000});
   if(!files['figure.png']||!files['samples.csv']||!files['audit.json'])fail('incomplete review package');
   const d=JSON.parse(Buffer.from(files['audit.json']));
   if(d.version!==1)fail('unknown package version');
   const image=files['figure.png'],csv=files['samples.csv'];
-  const hashes=sha(image)===d.imageHash&&sha(csv)===d.csvHash;
+  const filtered=files['accepted.svg'];
+  const hashes=sha(image)===d.imageHash&&sha(csv)===d.csvHash&&(!filtered&&!d.svgHash||!!filtered&&sha(filtered)===d.svgHash);
   const v=decodeImage(image);
-  const {report,csv:rerun}=analyze(v,d.settings,d.path);
+  const {report,csv:rerun,curve}=analyze(v,d.settings,d.path);
   const clean=d.report.samples.map(({edge,...s})=>s);
-  const replay=hashes&&d.width===v.w&&d.height===v.h&&JSON.stringify(report)===JSON.stringify({...d.report,samples:clean})&&Buffer.from(csv).equals(Buffer.from(rerun));
+  const replay=hashes&&(!filtered||Buffer.from(filtered).equals(Buffer.from(curve)))&&d.width===v.w&&d.height===v.h&&JSON.stringify(report)===JSON.stringify({...d.report,samples:clean})&&Buffer.from(csv).equals(Buffer.from(rerun));
   const source=original?sourceEvidence(original,d,v):undefined;
   const same=replay&&(!source||source.ok);
   const scope=source?'Source bytes, crop pixels and selected geometry. Calibration and authenticity still need review.':'Package replay only. Add --source to compare the local original.';
@@ -248,26 +249,21 @@ async function main(args){
           if(opts.tolerance)cfg.tolerance=opts.tolerance;
           if(cfg.color==null)fail('pixel-only audit needs --color RRGGBB or a configured color');
           const image=view(),result=analyze(image,cfg,path),png=pngBytes(image);
-          const content={version:1,source:basename(input),sourceHash:report.sourceHash,page:n,rect:r,width:image.w,height:image.h,settings:cfg,path,history:[],report:result.report,imageHash:sha(png),csvHash:sha(result.csv)};
+          const content={version:1,source:basename(input),sourceHash:report.sourceHash,page:n,rect:r,width:image.w,height:image.h,settings:cfg,path,history:[],report:result.report,imageHash:sha(png),csvHash:sha(result.csv),svgHash:sha(result.curve)};
           const json=JSON.stringify(content);
-          const archive=zipSync({'audit.json':Buffer.from(json),'samples.csv':Buffer.from(result.csv),'figure.png':png});
+          const archive=zipSync({'accepted.svg':Buffer.from(result.curve),'audit.json':Buffer.from(json),'samples.csv':Buffer.from(result.csv),'figure.png':png});
           if(archive.length>30000000||Buffer.byteLength(json)>40000000||png.length>40000000)fail('review package too large; choose a smaller crop');
           save('samples.csv',result.csv);save('audit.json',json);save('figure.png',png);
-          save('review.zip',archive);
+          save('accepted.svg',result.curve);save('review.zip',archive);
           const {accepted,missing,mode,samples}=result.report;
           const counts={};for(const s of samples)counts[s.status]=(counts[s.status]||0)+1;
-          const spans=[];
-          for(const sample of samples){
-            if(sample.value!==undefined)continue;
-            const prev=spans.at(-1);
-            if(prev&&prev.status===sample.status&&prev.lastColumn+1===sample.column){
-              prev.lastColumn=sample.column;prev.lastX=sample.x;prev.count++;
-            }else spans.push({status:sample.status,firstColumn:sample.column,lastColumn:sample.column,firstX:sample.x,lastX:sample.x,count:1});
-          }
-          item.reviewSpanCount=spans.length;
-          item.longestReviewSpans=spans.sort((a,b)=>b.count-a.count).slice(0,12);
+          item.reviewSpanCount=result.ranges.length;
+          item.longestReviewSpans=result.ranges.slice(0,12).map(r=>({
+            status:r.status,firstColumn:r.first_column,lastColumn:r.last_column,
+            firstX:r.first_x,lastX:r.last_x,count:r.count
+          }));
           review=accepted!==samples.length;
-          Object.assign(item,{mode,path:path?.id??null,accepted,total:samples.length,missing,counts,frame:cfg.frame,calibration:configuration?'provided':'inferred; check printed axes',files:['samples.csv','audit.json','figure.png','review.zip']})
+          Object.assign(item,{mode,path:path?.id??null,accepted,total:samples.length,missing,counts,frame:cfg.frame,calibration:configuration?'provided':'inferred; check printed axes',files:['samples.csv','accepted.svg','audit.json','figure.png','review.zip']})
         }
         report.items.push(item)
       }

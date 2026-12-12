@@ -63,7 +63,8 @@
       <div id="score"></div>
       <p class="sub" id="meaning"></p>
       <button id="csv" class="primary full">导出核对 CSV ↓</button>
-      <button id="bundle" class="full">下载复核包 ZIP</button>
+      <button id="curve" class="full" title="只保留通过筛选的曲线，断点不补线">导出已核对曲线 SVG ↓</button>
+      <button id="bundle"  class="full">下载复核包 ZIP</button>
       <button id="restore" class="link full">从复核包恢复</button>
       <input id="auditFile" type="file" hidden accept=".zip">
     </div>
@@ -93,7 +94,7 @@
 <h3>曲线核对</h3>
 <p>选一条 PDF 描边路径，或用取色工具点击线条。拖框标出坐标区，核实四个端点和对数选项。使用排除框屏蔽同色图例。手动记点只作记录，原始读数保留。</p>
 <p>支持单值 XY 曲线。路径只代表绘图几何，虚线、裁剪、重叠、白色遮挡都会产生差异。取色稳定不等于数据正确。依靠三组 RGB 容差检查敏感性，没有统计置信含义。</p>
-<p>默认 CSV 的 value 只包含通过筛选的值，其余留空。复核包保存图像、路径、参数和结果，恢复后可离线重算。它不包含整篇 PDF。</p>
+<p>默认 CSV 的 value 只包含通过筛选的值，其余留空。核对曲线 SVG 只保留通过的区段，断点之间不补线。复核包保存图像、路径、参数和结果，恢复后可离线重算。它不包含整篇 PDF。</p>
 <h3>SVG 转换</h3>
 <p>优先保留 PDF 原始对象，文字转轮廓。扫描图可选黑白或彩色描摹。差异图的亮区表示像素变化。跨选框的图元可能携带框外信息，敏感材料请使用 PNG 或描摹，不能用裁剪脱敏。</p>
 <p>点击图形可锁定位置，再次点击解除。也可使用左右键移动。仅处理有权使用的文档，注意原图引用与授权。</p>
