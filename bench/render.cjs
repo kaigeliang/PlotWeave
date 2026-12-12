@@ -50,6 +50,6 @@ const core=require('../dist/engine.cjs');
       }
       doc.destroy()
     }
-    console.log('rendered',split,browser?.version()||'resvg 2.6.2')
+    console.log('rendered',split,browser?.version()||'resvg (see row renderer)')
   }finally{await browser?.close()}
 })().catch(err=>{console.error(String(err));process.exitCode=1})

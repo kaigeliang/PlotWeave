@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto';
 import {zipSync,unzipSync} from 'fflate';
 import m from '../dist/runtime.mjs';
 import core from '../dist/engine.cjs';
+import {imageTools} from './pixels.mjs';
 import {pdfTools} from '../web/pdf.mjs';
 
 const contract={
@@ -30,30 +31,7 @@ const emit=(status,data={},code=0)=>{
   process.exitCode=code
 };
 const fail=(message,exit=2)=>{throw Object.assign(new Error(message),{exit})};
-const pngBytes=v=>{
-  const pix=new m.Pixmap(m.ColorSpace.DeviceRGB,[0,0,v.w,v.h],false);
-  try{
-    const b=pix.getPixels();
-    for(let i=0,j=0;i<v.data.length;i+=4){b[j++]=v.data[i];b[j++]=v.data[i+1];b[j++]=v.data[i+2]}
-    return pix.asPNG().slice()
-  }finally{pix.destroy()}
-};
-function decodeImage(data){
-  const image=new m.Image(data);let p,rgb;
-  try {
-    const w=image.getWidth(),h=image.getHeight();
-    if(w<2||h<2||w>8192||h>8192||w*h>12000000)fail('image exceeds 8192 per side or 12 MP');
-    p=image.toPixmap();rgb=p.convertToColorSpace(m.ColorSpace.DeviceRGB,true);
-    const a=rgb.getPixels(),channels=rgb.getNumberOfComponents();
-    const rgba=new Uint8Array(w*h*4);
-    for(let i=0,j=0;i<a.length;i+=channels,j+=4){
-      const white=channels===4?255-a[i+3]:0;
-      for(let k=0;k<3;k++)rgba[j+k]=Math.min(255,a[i+k]+white);
-      rgba[j+3]=255;
-    }
-    return {w,h,data:rgba,scale:1};
-  }finally{rgb?.destroy();p?.destroy();image.destroy()}
-}
+const {decodeImage,pngBytes}=imageTools(m);
 function analyze(v,cfg,path){
   const ans=JSON.parse(core.inspect_trace(v.data,v.w,v.h,JSON.stringify(cfg),JSON.stringify(path?.segs||[])));
   if(ans.error)fail(ans.error);
@@ -207,9 +185,10 @@ async function main(args){
             }
             item.sha256=sha(svg);
             if(opts['require-vector']&&item.images)review=true;
-            if(check){
+            if(check)try{
               const raw=view(),{metrics,rendered,difference}=check(svg,raw,core);
               item.check=metrics;
+              if(metrics.fallbackReason)item.flags.push('alternate_renderer');
               if(!metrics.inputInk||!metrics.outputInk){
                 item.flags.push('low_or_blank_ink');review=true;
               }
@@ -220,6 +199,9 @@ async function main(args){
               save(item.evidence[0],pngBytes(raw));
               save(item.evidence[1],rendered);
               save(item.evidence[2],pngBytes({...raw,data:difference}));
+            }catch(e){
+              item.flags.push('render_failed');
+              report.errors.push({page:n,figure:i+1,stage:'check',error:String(e.message||e)});
             }
             save(file,svg)
           }
