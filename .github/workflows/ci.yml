@@ -1,0 +1,41 @@
+name: PlotWeave CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CHANNEL: bundled
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install isolated MoonBit RC1 and locked Node tools
+        run: |
+          bash scripts/bootstrap.sh
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+      - name: Check, build, test and run examples on all four backends
+        run: npm test
+      - name: Replay the agent example and compare its evidence
+        run: |
+          node examples/agent.mjs dist/session
+          diff -u examples/trace.json dist/session/trace.json
+      - name: Check the public interfaces and test the isolated registry package
+        run: |
+          source scripts/toolchain.sh
+          moon info
+          git diff --exit-code
+          python3 scripts/check-package.py
