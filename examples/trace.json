@@ -1,5 +1,5 @@
 {
-  "prompt": "把 PDF 里的图都导出为 SVG，再看图一蓝线在 6.5 小时附近的读数，附上复核材料。",
+  "prompt": "组会只有这份 PDF。把图提出来，核对图一蓝线在 6.5 和 7.5 小时是否都超过 70，附上复核材料。",
   "trace": [
     {
       "command": "plotweave inspect TideLab.pdf --page 1",
@@ -93,13 +93,31 @@
       }
     },
     {
-      "command": "plotweave verify blue/review.zip --source TideLab.pdf",
+      "command": "plotweave verify blue/review.zip --source TideLab.pdf --at 7.5",
       "status": "verified",
       "fields": {
         "replay": true,
         "hashMatch": true,
         "pixelsMatch": true,
-        "pathMatch": true
+        "pathMatch": true,
+        "query": {
+          "requested": 7.5,
+          "status": "exact",
+          "value": 74.71683208759015,
+          "samples": [
+            {
+              "column": 674,
+              "x": 7.5,
+              "value": 74.71683208759015,
+              "visible": 74.63939818428857,
+              "vector": 74.71683208759015,
+              "pixel_y": 121.50010355335957,
+              "path_y": 121.177978515625,
+              "spread_px": 0.00012321427668382512,
+              "status": "matched"
+            }
+          ]
+        }
       }
     }
   ],
@@ -119,5 +137,5 @@
       "status": "path_only"
     }
   ],
-  "answer": "提取了 5 张 SVG，其中 2 张含位图。6.5 小时两侧的采样列均只有底层路径，图上未见蓝线，读数留空。原件、裁剪像素和路径复核一致。"
+  "answer": "7.5 小时图上读数约为 74.7，超过 70。6.5 小时两侧的蓝线被遮挡，无法从图中确认是否超过 70。已导出 5 张 SVG，其中 2 张含位图。复核包与原件一致。"
 }

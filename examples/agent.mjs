@@ -13,7 +13,7 @@ if(process.argv[2])mkdirSync(folder);
 const pdf='TideLab.pdf';
 copyFileSync(local(pdf),join(folder,pdf));
 const trace=[];
-const prompt='把 PDF 里的图都导出为 SVG，再看图一蓝线在 6.5 小时附近的读数，附上复核材料。';
+const prompt='组会只有这份 PDF。把图提出来，核对图一蓝线在 6.5 和 7.5 小时是否都超过 70，附上复核材料。';
 function run(args,select){
   const call=spawnSync(process.execPath,[cli,...args],{cwd:folder,encoding:'utf8'});
   if(call.status!==0)throw Error('CLI failed: '+(call.stdout||call.stderr).slice(0,250));
@@ -56,11 +56,17 @@ assert.equal(q.value,undefined);
 assert.deepEqual(q.samples.map(s=>s.x),evidence.map(r=>+r.x));
 assert(q.samples.every(s=>s.status==='path_only'&&s.value===undefined));
 console.log('samples.csv\n'+JSON.stringify(evidence,null,2));
-const verified=run(['verify','blue/review.zip','--source',pdf],r=>({
-  replay:r.replay,hashMatch:r.source.hashMatch,pixelsMatch:r.source.pixelsMatch,pathMatch:r.source.pathMatch
+const verified=run(['verify','blue/review.zip','--source',pdf,'--at','7.5'],r=>({
+  replay:r.replay,hashMatch:r.source.hashMatch,pixelsMatch:r.source.pixelsMatch,pathMatch:r.source.pathMatch,query:r.query
 }));
 assert.equal(verified.status,'verified');
 assert(verified.source.ok&&verified.replay);
-const answer='提取了 5 张 SVG，其中 2 张含位图。6.5 小时两侧的采样列均只有底层路径，图上未见蓝线，读数留空。原件、裁剪像素和路径复核一致。';
+const confirmed=verified.query;
+assert.equal(confirmed.status,'exact');
+assert.equal(confirmed.samples[0].status,'matched');
+assert(confirmed.value>70&&confirmed.samples[0].visible>70);
+const row=rows.find(r=>+r.x===confirmed.requested);
+assert.equal(+row.value,confirmed.value);
+const answer='7.5 小时图上读数约为 '+confirmed.value.toFixed(1)+'，超过 70。6.5 小时两侧的蓝线被遮挡，无法从图中确认是否超过 70。已导出 5 张 SVG，其中 2 张含位图。复核包与原件一致。';
 writeFileSync(join(folder,'trace.json'),JSON.stringify({prompt,trace,evidence,answer},null,2)+'\n');
 console.log(answer+'\n'+folder);

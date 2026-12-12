@@ -16,7 +16,7 @@ const contract={
     inspect:'INPUT [--page N] [--panels] [--crop L,T,R,B]',
     extract:'INPUT --out NEW_DIR [--page N] [--figure N | --crop L,T,R,B] [--panels] [--format svg|png|mono|layers] [--colors 2..16] [--level -1..255] [--exact] [--check] [--max-mae 0..255] [--require-vector]',
     audit:'INPUT --out NEW_DIR --page N (--figure N | --crop L,T,R,B) [--path ID | --pixels] [--config SETTINGS.json] [--tolerance 4..180] [--color RRGGBB] [--at X] [--require-complete]',
-    verify:'REVIEW.zip [--source ORIGINAL_PDF_OR_IMAGE]',
+    verify:'REVIEW.zip [--source ORIGINAL_PDF_OR_IMAGE] [--at X]',
     schema:'print the CLI contract, coordinate conventions and exit codes'
   },
   coordinates:'One-based pages and figures. Crops are PDF points (image pixels for PNG/JPEG), top-left origin, exclusive right/bottom. Calibration frame, masks and anchors use inclusive rendered pixel indices.',
@@ -71,7 +71,7 @@ function sourceEvidence(file,d,v){
     return info
   }finally{page?.destroy();doc?.destroy()}
 }
-function verify(data,original) {
+function verify(data,original,at) {
   if(data.length>30000000)fail('review package exceeds 30 MB');
   const files=unzipSync(data,{filter:f=>['figure.png','audit.json','samples.csv','accepted.svg'].includes(f.name)&&f.originalSize<=40000000});
   if(!files['figure.png']||!files['samples.csv']||!files['audit.json'])fail('incomplete review package');
@@ -81,20 +81,20 @@ function verify(data,original) {
   const filtered=files['accepted.svg'];
   const hashes=sha(image)===d.imageHash&&sha(csv)===d.csvHash&&(!filtered&&!d.svgHash||!!filtered&&sha(filtered)===d.svgHash);
   const v=decodeImage(image);
-  const {report,csv:rerun,curve}=analyze(v,d.settings,d.path);
+  const {report,csv:rerun,curve,query}=analyze(v,d.settings,d.path,at);
   const clean=d.report.samples.map(({edge,...s})=>s);
   const replay=hashes&&(!filtered||Buffer.from(filtered).equals(Buffer.from(curve)))&&d.width===v.w&&d.height===v.h&&JSON.stringify(report)===JSON.stringify({...d.report,samples:clean})&&Buffer.from(csv).equals(Buffer.from(rerun));
   const source=original?sourceEvidence(original,d,v):undefined;
   const same=replay&&(!source||source.ok);
   const scope=source?'Source bytes, crop pixels and selected geometry. Calibration and authenticity still need review.':'Package replay only. Add --source to compare the local original.';
-  return emit(same?'verified':'mismatch',{hashes,replay,source,accepted:report.accepted,total:report.samples.length,scope},same?0:1)
+  return emit(same?'verified':'mismatch',{hashes,replay,source,query:same&&at!==undefined?query:undefined,accepted:report.accepted,total:report.samples.length,scope},same?0:1)
 }
 const selection=['page','figure','crop','panels'];
 const allowed={
   inspect:['page','panels','crop'],
   extract:[...selection,'out','format','colors','level','exact','check','max-mae','require-vector'],
   audit:[...selection,'out','path','config','tolerance','color','pixels','at','require-complete'],
-  verify:['source']
+  verify:['source','at']
 };
 function options(cmd,args) {
   const opts=Object.create(null);
@@ -162,7 +162,7 @@ async function main(args){
   if(!input)fail('missing input file');
   const opts=options(cmd,args);
   const data=localFile(input,cmd==='verify'?30000000:100000000);
-  if(cmd==='verify')return verify(data,opts.source);
+  if(cmd==='verify')return verify(data,opts.source,opts.at);
   const pdf=data.subarray(0,1024).includes('%PDF-');
   const doc=pdf?m.Document.openDocument(data,'application/pdf'):null;
   const raster=pdf?null:decodeImage(data);
