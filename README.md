@@ -30,7 +30,7 @@ Agent 取出五张 SVG，标出两张含位图的文件。6.5 小时两侧，路
 
 ## 立即试用
 
-下载 [PlotWeave 0.1.0 完整包](https://github.com/kaigeliang/PlotWeave/releases/download/v0.1.0/PlotWeave-0.1.0.zip)，解压后进入包含本 README 的目录。
+下载 [PlotWeave 0.1.0 完整包](https://github.com/kaigeliang/PlotWeave/releases/download/v0.1.0/PlotWeave-0.1.0.zip)，解压后进入包含本 README 的目录。想先看结果，可以直接打开 `examples/TideLab/Report.pdf`，按[案例指引](examples/CASE.md)对照原件。
 
 | 想做什么 | 如何开始 |
 |---|---|

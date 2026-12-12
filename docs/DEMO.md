@@ -15,7 +15,9 @@
 
 ## 复现本次任务
 
-完整发布包直接运行 `node examples/agent.mjs`。若需重新生成 PPT，请在源码目录安装开发依赖并构建，然后执行下列命令。输出目录 `dist/meeting` 应当尚不存在。使用其他目录时保持两个命令的参数一致。
+完整包里的 `examples/TideLab/` 和单独下载的案例包内容一致。[随包说明](../examples/CASE.md)列出每个文件的用法。
+
+在完整发布包的根目录直接运行 `node examples/agent.mjs`。若需重新生成 PPT，请在源码目录安装开发依赖并构建，然后执行下列命令。输出目录 `dist/meeting` 应当尚不存在。使用其他目录时保持两个命令的参数一致。
 
 ```sh
 node examples/agent.mjs dist/meeting
@@ -46,3 +48,14 @@ node scripts/showcase/render.mjs
 ```
 
 不同系统上的字体和光栅化效果可能略有区别。分享前应检查幻灯片中的中文是否完整。
+
+## 构建发布包
+
+先完成上面的材料与[重画对照实验](EVALUATION.md)，将汇报页 PDF 另存为 `dist/meeting/Report.pdf`，保留原件 `TideLab.pdf`。将定稿视频及字幕置于 `dist/PlotWeave-demo.mp4` 与 `dist/PlotWeave-demo.zh.srt`。核实工作树和生成文件后，在项目根目录执行以下命令。
+
+```sh
+node bench/redraw/check.mjs
+python3 scripts/release.py
+```
+
+打包脚本从当前 Git 提交读取源文件。浏览器工具、CLI、视频、交互实验和案例材料按文件清单加入。脚本在本机生成完整包、案例包和下载文件的 SHA-256 清单，同名生成物会被替换。它不会向远程服务发送文件。
