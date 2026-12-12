@@ -1,0 +1,43 @@
+[
+  {
+    "page": 1,
+    "counts": {
+      "path_only": 86,
+      "matched": 906,
+      "ambiguous": 1
+    },
+    "mae": 0.008913801669051312,
+    "max": 0.029323095047814718,
+    "checked_occluded": 74,
+    "stats": {
+      "images": 0,
+      "converted": 0,
+      "paths": 28,
+      "texts": 20,
+      "shades": 0,
+      "skipped": 40,
+      "partialImages": 0,
+      "partialText": 0
+    }
+  },
+  {
+    "page": 2,
+    "counts": {
+      "path_only": 3,
+      "matched": 990
+    },
+    "mae": 0.01350667213111658,
+    "max": 0.11403216132799798,
+    "checked_occluded": 0,
+    "stats": {
+      "images": 0,
+      "converted": 0,
+      "paths": 72,
+      "texts": 17,
+      "shades": 0,
+      "skipped": 10,
+      "partialImages": 0,
+      "partialText": 0
+    }
+  }
+]
