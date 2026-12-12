@@ -7,5 +7,11 @@
     "build": "bash scripts/build.sh",
     "test": "bash scripts/test.sh"
   },
-  "dependencies": {"mupdf": "1.28.6", "fflate":"0.8.2"}
+  "dependencies": {
+    "fflate": "0.8.2",
+    "mupdf": "1.28.6"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
 }

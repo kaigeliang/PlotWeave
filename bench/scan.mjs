@@ -3,7 +3,7 @@ import {readFileSync as read,writeFileSync as write,existsSync,mkdirSync} from '
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {gzipSync,gunzipSync} from 'node:zlib';
-import m from 'mupdf';
+import m from '../dist/runtime.mjs';
 import {pdfTools} from '../web/pdf.mjs';
 import core from '../dist/engine.cjs';
 const [root,split,out,original]=process.argv.slice(2);

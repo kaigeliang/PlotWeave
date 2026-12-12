@@ -13,6 +13,12 @@ export function pdfTools(m, core) {
     if (v.length===3 && cs.getType()==='RGB') return v[0]*65536+v[1]*256+v[2];
     return null;
   }
+  // Callback wrappers hold retained WASM objects. None escape the callback.
+  function deviceFor(callbacks) {
+    return new m.Device(Object.fromEntries(Object.entries(callbacks).map(([name,fn])=>[name,(...args)=>{
+      try {return fn(...args)} finally {for(const arg of args)arg?.destroy?.()}
+    }])));
+  }
   function inspect(page) {
     const [x0,y0,x1,y1]=page.getBounds(), w=x1-x0,h=y1-y0;
     if (!(w>1 && h>1 && w<=100000 && h<=100000)) throw Error('页面尺寸超限');
@@ -28,7 +34,7 @@ export function pdfTools(m, core) {
       const box=kind<2?clipped(rect):rect;
       if(marks.length<100001&&box[0]<=box[2]&&box[1]<=box[3])marks.push(mark(box,kind))
     };
-    const device=new m.Device({
+    const device=deviceFor({
       clipPath(p,odd,t){clips.push(clipped(p.getBounds(null,t)))},
       clipStrokePath(p,s,t){clips.push(clipped(p.getBounds(s,t)))},
       clipText(o,t){clips.push(clipped(o.getBounds(null,t)))},
@@ -68,7 +74,7 @@ export function pdfTools(m, core) {
       let span=[];
       text.walk({
         beginLine(){span=[]},
-        onChar(ch,origin,font,size){span.push([ch,origin[1],size])},
+        onChar(ch,origin,font,size){span.push([ch,origin[1],size]);font.destroy()},
         endLine(){
           let i=span.findIndex(([,y,s])=>s<span[0][2]*.89 && y<span[0][1]-.5);
           const value=span.map(c=>c[0]).join('').trim().replaceAll('−','-');
@@ -148,7 +154,7 @@ export function pdfTools(m, core) {
         if(ok)sink[name](...args);
       };
     }
-    const device=new m.Device(callbacks);
+    const device=deviceFor(callbacks);
     try {
       page.runPageContents(device,[1,0,0,1,-l-meta.x0,-t-meta.y0]);
       device.close();

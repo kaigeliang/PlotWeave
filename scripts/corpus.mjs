@@ -1,7 +1,7 @@
 // Only record structural counts and hashes. No PDF content is distributed.
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
-import m from 'mupdf';
+import m from '../dist/runtime.mjs';
 import core from '../dist/engine.cjs';
 import {pdfTools} from '../web/pdf.mjs';
 const api=pdfTools(m,core);

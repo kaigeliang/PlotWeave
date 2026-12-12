@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import m from 'mupdf';
+import m from '../dist/runtime.mjs';
 import core from '../dist/engine.cjs';
 import {pdfTools} from '../web/pdf.mjs';
 const pdf=pdfTools(m,core);
