@@ -46,11 +46,11 @@ fn run_audit(
     let cfg = @plotweave.parse_settings(input)
     let result = @plotweave.audit(rgba, w, h, cfg, segments~)
     let lookup = match request {
-      Some(x) => Some(result.query(x))
-      None => None
+      Some(x) => result.query(x).to_json()
+      None => Json::null()
     }
     Json::object({
-      "query": ToJson::to_json(lookup),
+      "query": lookup,
       "report": result.to_json(),
       "csv": ToJson::to_json(result.csv()),
       "ranges": ToJson::to_json(result.ranges()),

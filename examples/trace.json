@@ -1,0 +1,123 @@
+{
+  "prompt": "把 PDF 里的图都导出为 SVG，再看图一蓝线在 6.5 小时附近的读数，附上复核材料。",
+  "trace": [
+    {
+      "command": "plotweave inspect TideLab.pdf --page 1",
+      "status": "ok",
+      "fields": {
+        "paths": [
+          {
+            "id": 21,
+            "color": "205cde",
+            "segments": 240,
+            "dashed": false
+          },
+          {
+            "id": 20,
+            "color": "e5673e",
+            "segments": 240,
+            "dashed": false
+          }
+        ],
+        "frame": {
+          "left": 54,
+          "top": 16,
+          "right": 1046,
+          "bottom": 432,
+          "x0": 0,
+          "x1": 12,
+          "y0": 0,
+          "y1": 100,
+          "log_x": false,
+          "log_y": false
+        }
+      }
+    },
+    {
+      "command": "plotweave extract TideLab.pdf --check --out figures",
+      "status": "ok",
+      "fields": {
+        "svg": [
+          "p1-f1.svg",
+          "p1-f2.svg",
+          "p1-f3.svg",
+          "p2-f1.svg",
+          "p2-f2.svg"
+        ],
+        "withImages": [
+          "p1-f2.svg",
+          "p2-f2.svg"
+        ],
+        "passedRenders": 5
+      }
+    },
+    {
+      "command": "plotweave audit TideLab.pdf --page 1 --figure 1 --path 21 --at 6.5 --out blue",
+      "status": "review",
+      "fields": {
+        "accepted": 907,
+        "total": 993,
+        "counts": {
+          "path_only": 86,
+          "matched": 906,
+          "matched_steep": 1
+        },
+        "query": {
+          "requested": 6.5,
+          "status": "unsupported",
+          "samples": [
+            {
+              "column": 591,
+              "x": 6.495967741935484,
+              "vector": 70.6368815275469,
+              "path_y": 138.1505728454049,
+              "status": "path_only"
+            },
+            {
+              "column": 592,
+              "x": 6.508064516129032,
+              "vector": 70.86783367648147,
+              "path_y": 137.1898119058371,
+              "status": "path_only"
+            }
+          ]
+        },
+        "longest": {
+          "status": "path_only",
+          "firstColumn": 550,
+          "lastColumn": 632,
+          "firstX": 6,
+          "lastX": 6.991935483870968,
+          "count": 83
+        }
+      }
+    },
+    {
+      "command": "plotweave verify blue/review.zip --source TideLab.pdf",
+      "status": "verified",
+      "fields": {
+        "replay": true,
+        "hashMatch": true,
+        "pixelsMatch": true,
+        "pathMatch": true
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "x": "6.495967741935484",
+      "visible": "",
+      "vector": "70.6368815275469",
+      "value": "",
+      "status": "path_only"
+    },
+    {
+      "x": "6.508064516129032",
+      "visible": "",
+      "vector": "70.86783367648147",
+      "value": "",
+      "status": "path_only"
+    }
+  ],
+  "answer": "提取了 5 张 SVG，其中 2 张含位图。6.5 小时两侧的采样列均只有底层路径，图上未见蓝线，读数留空。原件、裁剪像素和路径复核一致。"
+}

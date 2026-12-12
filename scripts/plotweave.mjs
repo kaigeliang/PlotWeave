@@ -15,13 +15,14 @@ const contract={
   commands:{
     inspect:'INPUT [--page N] [--panels] [--crop L,T,R,B]',
     extract:'INPUT --out NEW_DIR [--page N] [--figure N | --crop L,T,R,B] [--panels] [--format svg|png|mono|layers] [--colors 2..16] [--level -1..255] [--exact] [--check] [--max-mae 0..255] [--require-vector]',
-    audit:'INPUT --out NEW_DIR --page N (--figure N | --crop L,T,R,B) [--path ID | --pixels] [--config SETTINGS.json] [--tolerance 4..180] [--color RRGGBB] [--require-complete]',
+    audit:'INPUT --out NEW_DIR --page N (--figure N | --crop L,T,R,B) [--path ID | --pixels] [--config SETTINGS.json] [--tolerance 4..180] [--color RRGGBB] [--at X] [--require-complete]',
     verify:'REVIEW.zip [--source ORIGINAL_PDF_OR_IMAGE]',
     schema:'print the CLI contract, coordinate conventions and exit codes'
   },
   coordinates:'One-based pages and figures. Crops are PDF points (image pixels for PNG/JPEG), top-left origin, exclusive right/bottom. Calibration frame, masks and anchors use inclusive rendered pixel indices.',
   settings:{frame:{left:0,top:0,right:299,bottom:199,x0:0,x1:12,y0:0,y1:100,log_x:false,log_y:false},color:2120926,tolerance:65,anchors:[],masks:[]},
   svgCheck:'--check writes the reference, independent resvg render and absolute RGB difference heatmap. --max-mae implies --check. --require-vector flags SVG image elements; tracing is approximate.',
+  lookup:'--at X returns query.status exact, between, unsupported or out_of_range. Only exact includes a value. Inspect the sample or its two immediate neighbors. No interpolation.',
   policy:'The CSV value is blank for unverified or manual samples. In raster mode stable means tolerance-stable only. Curves are drawn geometry, not raw experiments.',
   exit:{0:'completed; inspect coverage and warnings',1:'partial extraction or replay mismatch',2:'invalid input, selection or I/O',3:'manual review required by --require-complete or missing calibration / SVG check policy'}
 };
@@ -32,8 +33,9 @@ const emit=(status,data={},code=0)=>{
 };
 const fail=(message,exit=2)=>{throw Object.assign(new Error(message),{exit})};
 const {decodeImage,pngBytes}=imageTools(m);
-function analyze(v,cfg,path){
-  const ans=JSON.parse(core.inspect_trace(v.data,v.w,v.h,JSON.stringify(cfg),JSON.stringify(path?.segs||[])));
+function analyze(v,cfg,path,at){
+  const args=[v.data,v.w,v.h,JSON.stringify(cfg),JSON.stringify(path?.segs||[])];
+  const ans=JSON.parse(at===undefined?core.inspect_trace(...args):core.inspect_at(...args,at));
   if(ans.error)fail(ans.error);
   return ans
 }
@@ -91,7 +93,7 @@ const selection=['page','figure','crop','panels'];
 const allowed={
   inspect:['page','panels','crop'],
   extract:[...selection,'out','format','colors','level','exact','check','max-mae','require-vector'],
-  audit:[...selection,'out','path','config','tolerance','color','pixels','require-complete'],
+  audit:[...selection,'out','path','config','tolerance','color','pixels','at','require-complete'],
   verify:['source']
 };
 function options(cmd,args) {
@@ -108,6 +110,9 @@ function options(cmd,args) {
         const n=Number(value);
         if(!Number.isSafeInteger(n)||(name!=='level'&&n<=0))fail('invalid '+k);
         opts[name]=n;
+      }else if(name==='at'){
+        if(!value.trim()||!Number.isFinite(Number(value)))fail('expected a finite --at coordinate');
+        opts[name]=Number(value);
       }else if(name==='max-mae'){
         if(!value.trim()||!(Number(value)>=0&&Number(value)<=255))fail('invalid --max-mae');
         opts[name]=Number(value);
@@ -248,7 +253,7 @@ async function main(args){
           if(opts.color)cfg.color=parseInt(opts.color,16);
           if(opts.tolerance)cfg.tolerance=opts.tolerance;
           if(cfg.color==null)fail('pixel-only audit needs --color RRGGBB or a configured color');
-          const image=view(),result=analyze(image,cfg,path),png=pngBytes(image);
+          const image=view(),result=analyze(image,cfg,path,opts.at),png=pngBytes(image);
           const content={version:1,source:basename(input),sourceHash:report.sourceHash,page:n,rect:r,width:image.w,height:image.h,settings:cfg,path,history:[],report:result.report,imageHash:sha(png),csvHash:sha(result.csv),svgHash:sha(result.curve)};
           const json=JSON.stringify(content);
           const archive=zipSync({'accepted.svg':Buffer.from(result.curve),'audit.json':Buffer.from(json),'samples.csv':Buffer.from(result.csv),'figure.png':png});
@@ -262,7 +267,8 @@ async function main(args){
             status:r.status,firstColumn:r.first_column,lastColumn:r.last_column,
             firstX:r.first_x,lastX:r.last_x,count:r.count
           }));
-          review=accepted!==samples.length;
+          if(opts.at!==undefined)item.query=result.query;
+          review=accepted!==samples.length||(item.query&&item.query.status!=='exact');
           Object.assign(item,{mode,path:path?.id??null,accepted,total:samples.length,missing,counts,frame:cfg.frame,calibration:configuration?'provided':'inferred; check printed axes',files:['samples.csv','accepted.svg','audit.json','figure.png','review.zip']})
         }
         report.items.push(item)
@@ -274,8 +280,8 @@ async function main(args){
   }
   doc?.destroy();
   if(opts.out){
-    report.directory=resolve(opts.out);
-    save('manifest.json',JSON.stringify(report,null,2)+'\n')
+    save('manifest.json',JSON.stringify(report,null,2)+'\n');
+    report.directory=resolve(opts.out)
   }
   if(report.errors.length)return emit('partial',report,1);
   if((review||(cmd==='extract'&&!report.items.length))&&(opts['require-complete']||opts['require-vector']||opts['max-mae']!==undefined))return emit('review_required',report,3);
