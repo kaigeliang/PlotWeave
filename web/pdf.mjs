@@ -127,7 +127,7 @@ export function pdfTools(m, core) {
     const {l,t,r,b}=rect, w=r-l,h=b-t;
     const out=new m.Buffer(),writer=new m.DocumentWriter(out,'svg','text=path');
     const sink=writer.beginPage([0,0,w,h]);
-    const stats={images:0,paths:0,texts:0,shades:0,skipped:0,partialImages:0,partialText:0};
+    const stats={images:0,converted:0,paths:0,texts:0,shades:0,skipped:0,partialImages:0,partialText:0};
     const callbacks={};
     for(const name of ['clipPath','clipStrokePath','clipText','clipStrokeText','clipImageMask','popClip',
         'beginMask','endMask','beginGroup','endGroup','beginTile','endTile','beginLayer','endLayer']) {
@@ -151,7 +151,26 @@ export function pdfTools(m, core) {
         else if(name==='fillShade')ok=keep(m.Rect.transform(obj.getBounds(),second),'shades');
         else if(name.includes('Text'))ok=keep(obj.getBounds(stroke,stroke?third:second),'texts');
         else ok=keep(obj.getBounds(stroke,third),'paths',0.25);
-        if(ok)sink[name](...args);
+        if(!ok)return;
+        // A PDF ICC profile does not always travel inside its JPEG. For
+        // bounded, unmasked images, convert samples to the preview RGB space.
+        if(name==='fillImage' && obj.getWidth()*obj.getHeight()<=12000000) {
+          const cs=obj.getColorSpace(),mask=obj.getMask();
+          const convert=!mask && (cs?.getName().startsWith('ICCBased') || cs?.getType()==='CMYK');
+          cs?.destroy();mask?.destroy();
+          if(convert) {
+            const pix=obj.toPixmap();
+            let converted,image;
+            try {
+              converted=pix.convertToColorSpace(m.ColorSpace.DeviceRGB);
+              image=new m.Image(converted);
+              sink.fillImage(image,second,third);
+              stats.converted++;
+            }finally{image?.destroy();converted?.destroy();pix.destroy()}
+            return;
+          }
+        }
+        sink[name](...args);
       };
     }
     const device=deviceFor(callbacks);
