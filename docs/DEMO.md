@@ -1,29 +1,48 @@
-# 两种演示方式
+# 组会前一晚
 
-[完整无声字幕视频](https://github.com/kaigeliang/PlotWeave/releases/download/v0.1.0/PlotWeave-demo.mp4) · [下载离线包](https://github.com/kaigeliang/PlotWeave/releases/download/v0.1.0/PlotWeave-0.1.0.zip) · [合成样本](../examples/TideLab.pdf)
+明早轮到你做组会汇报。导师发来一份 PDF，问图一里的蓝线在 **6.5 和 7.5 小时是否都超过 70**。你需要一张放大后清晰的原图，也要能说明结论从何而来。整个案例使用随项目提供的合成图表。
 
-## 打开 PDF 看图
+[观看 94 秒中文演示](https://github.com/kaigeliang/PlotWeave/releases/download/v0.1.0/PlotWeave-demo.mp4) · [下载组会案例](https://github.com/kaigeliang/PlotWeave/releases/download/v0.1.0/TideLab-case.zip) · [可编辑 PPT](https://github.com/kaigeliang/PlotWeave/releases/download/v0.1.0/TideLab.pptx) · [完整离线工具](https://github.com/kaigeliang/PlotWeave/releases/download/v0.1.0/PlotWeave-0.1.0.zip)
 
-1. 双击 `dist/PlotWeave.html`。工作台会打开两页示例。点击第一张图，切到「SVG 转换」。这张图有 87 个路径元素，0 个图像元素。路径数包含字形和裁剪对象。
-2. 切换「原图」「回渲」「差异」。点击「下载 SVG」保留原生对象。点「整份 PDF 导出 SVG」会得到五张图和清单。
-3. 选中图二。原图包含位图，可以保留渐变，也可以选「彩色分层描摹」，将色层上限设为 8。注意轮廓可编辑后，原有渐变会变成色块。
-4. 回到图一，打开「曲线核对」。检查蓝色路径 21 的横轴 0–12、纵轴 0–100。切换「只看原图」，观察 N/A 白块下面的橙色虚线。横坐标约 6.496 时有路径读数、没有可见读数。
-5. 点击「导出已核对曲线 SVG」。结果是两段蓝线，遮挡处保留缺口。将复核包 ZIP 交给另一位同学，后者可以拖回工作台重新计算，在需要处单独记录手工点。
+## 如果明天是你的组会
 
-## 让 Agent 交付可核对的结果
+1. **原图从哪里来？** 双击 `dist/PlotWeave.html`，会看到 [TideLab.pdf](../examples/TideLab.pdf)。选「SVG 转换」，图一有 87 个路径元素，0 张位图。比较原图、回渲与差异，再下载。整篇导出共五张 SVG，其中两张含位图。
+2. **两个路径读数都超过 70，为什么还要停下来？** 回到「曲线核对」，选中蓝色路径 21。核实横轴 0–12 小时、纵轴 0–100。勾选「只看原图」，会看到 N/A 白块。取消勾选，下面是一段橙色虚线。它表示 PDF 中的隐藏路径。6.5 小时两侧，文件里的路径值约为 70.64 和 70.87。图上无法据此确认是否超过 70。
+3. **另一位同学怎么确认？** 打开案例中的 `blue/review.zip`，也可由 CLI 对照原件，再查 7.5 小时。该列路径读数 74.72，可见像素估读 74.64，两者均高于 70。导出的 `blue/accepted.svg` 保留中间的缺口，`blue/samples.csv` 记录被拒绝的原因。
+4. **最后交付什么？** 打开 `TideLab.pptx`。标题、标记和结论可编辑，图形对象保留原生 SVG，并嵌入一张 PNG 作为兼容预览。报告由随仓库提供的示例脚本生成。它专门针对 TideLab 这页图，通用 CLI 不会自动替每篇论文下结论。
 
-执行 `node examples/agent.mjs`。输出目录里的 `figures/manifest.json` 记录哪些图含位图。`blue/samples.csv` 保存可见、路径、手工及最终读数，`blue/review.zip` 可在工作台直接打开。对照 [四条命令和返回结果](AGENT.md)。
+![组会页，7.5 小时的图上读数约为 74.7，6.5 小时无法确认](images/meeting.png)
 
-## 重制首页媒体
+## 复现本次任务
 
-媒体采用离线版实际截图、真实下载件、CLI 输出和解说文字。鼠标标记及打字节奏在剪辑时添加。图形和数值来自随仓库提供的样本，演示时长经过剪辑，不用于性能计时。
-
-在已构建的源码目录中，使用桌面 Chrome、FFmpeg、含中文的系统字体和可选的 Gifsicle。`dist/scene` 应为新目录。使用 Playwright 自带浏览器时，为相应命令设置 `CHANNEL=bundled`。
+完整发布包直接运行 `node examples/agent.mjs`。若需重新生成 PPT，请在源码目录安装开发依赖并构建，然后执行下列命令。输出目录 `dist/meeting` 应当尚不存在。使用其他目录时保持两个命令的参数一致。
 
 ```sh
-node examples/agent.mjs dist/scene
+node examples/agent.mjs dist/meeting
+node examples/meeting.mjs dist/meeting
+```
+
+第一步真实执行四次命令，第二步重新比对两个时刻的证据后才生成幻灯片。在 `dist/meeting` 目录内也可单独运行以下命令。没有安装 CLI 时，请将 `plotweave` 换成 `node ../plotweave/scripts/plotweave.mjs`。
+
+```sh
+plotweave verify blue/review.zip --source TideLab.pdf --at 6.5
+plotweave verify blue/review.zip --source TideLab.pdf --at 7.5
+```
+
+## 媒体的制作方式
+
+首页短片和长片是合成情境演示。人物、组会和委托属于示例情节，未记录真实对话。视频使用应用实际截图、真实输出和一页汇报材料。为说明遮挡，先用选中路径的 240 段直线绘制局部，再切回同一坐标的原图。鼠标、文字输入、缩放和时间经过剪辑。时长不代表性能计时。命令重放使用固定脚本，不调用新模型。旁白为本地 [Kokoro v1.1 中文语音](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) 合成。
+
+重制需要 Chrome、FFmpeg、中文字体、可选的 Gifsicle，以及支持中文字体的 PowerPoint 或 LibreOffice。先按上文生成组会文件。将 [sherpa-onnx 的 kokoro-multi-lang-v1_1](https://k2-fsa.github.io/sherpa/onnx/tts/all/Chinese-English/kokoro-multi-lang-v1_1.html) 模型目录保存在仓库外。运行示例时使用临时 Python 环境，保持 `dist/meeting/TideLab.pdf` 原文不被覆盖。
+
+```sh
 node scripts/showcase/capture.mjs
+mkdir -p dist/walk/slide
+soffice --headless --convert-to pdf --outdir dist/walk/slide dist/meeting/TideLab.pptx
+pdftoppm -scale-to 1600 -png -singlefile dist/walk/slide/TideLab.pdf dist/walk/presentation
+python -m pip install sherpa-onnx==2.0.4 soundfile numpy
+python scripts/showcase/narrate.py /path/to/kokoro-multi-lang-v1_1
 node scripts/showcase/render.mjs
 ```
 
-脚本会校验两种入口的 CSV 一致，检查导出文件及复核包，再生成首页的两段动图和 `dist/PlotWeave-demo.mp4`。不同操作系统的字体和光栅化细节可能略有区别。
+不同系统上的字体和光栅化效果可能略有区别。分享前应检查幻灯片中的中文是否完整。

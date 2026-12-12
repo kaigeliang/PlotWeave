@@ -18,7 +18,7 @@
 | MoonBit core | 编译输出包含 MoonBit 标准库代码。[许可证](licenses/MoonBit-core-LICENSE) 和 [上游声明](licenses/MoonBit-core-NOTICE)。 |
 | DejaVu Sans | [字体许可](licenses/DejaVu.txt)。合成 PDF 中嵌入了字形子集。 |
 
-Playwright、Matplotlib、NumPy、FFmpeg 和可选的 Gifsicle 用于测试或制作示例，不随应用安装。`TideLab.pdf` 和重画对照曲线均为项目生成的合成数据。
+Playwright、PptxGenJS、Matplotlib、NumPy、FFmpeg 和可选的 Gifsicle 用于测试或制作示例，不随应用安装。`TideLab.pdf` 和重画对照曲线均为项目生成的合成数据。演示片使用 [Kokoro 中文模型](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) 与 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 在本地生成中文旁白，不分发模型文件。
 
 ## 研究材料
 

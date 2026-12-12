@@ -60,6 +60,17 @@ try{
   await click('pick');await click('audit');
   if(await page.isChecked('#plain'))await click('plain');
   await snap('readout');
+  const c=await page.locator('#chart').boundingBox();
+  await page.mouse.click(c.x+674.5*c.width/1062,c.y+122*c.height/466);
+  await page.locator('#chart').focus();
+  for(let i=0;i<4;i++){
+    const x=+await page.locator('#numbers b').first().innerText();
+    if(x===7.5)break;
+    await page.keyboard.press(x<7.5?'ArrowRight':'ArrowLeft');
+  }
+  const confirmed=await page.locator('#numbers').innerText();
+  assert(confirmed.includes('7.5')&&confirmed.includes('74.7168')&&confirmed.includes('74.6394'),confirmed);
+  await snap('supported');
   const curve=await exportFile('curve','accepted.svg');
   assert.equal(curve.toString().match(/<path /g).length,2);
   const csv=await exportFile('csv','samples.csv');
@@ -67,7 +78,7 @@ try{
   const zip=unzipSync(await exportFile('bundle','review.zip'));
   assert.deepEqual(Buffer.from(zip['accepted.svg']),curve);
   assert.deepEqual(Buffer.from(zip['samples.csv']),csv);
-  assert.deepEqual(read('dist/scene/blue/samples.csv'),csv);
+  assert.deepEqual(read('dist/meeting/blue/samples.csv'),csv);
   const files=unzipSync(await exportFile('batch','figures.zip'));
   assert.equal(Object.keys(files).filter(f=>f.endsWith('.svg')).length,5);
   assert.deepEqual(errors,[]);

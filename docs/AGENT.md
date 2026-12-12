@@ -13,7 +13,7 @@ node examples/agent.mjs dist/my-first-run
 
 ## 一句委托，四次调用
 
-> 把 PDF 里的图都导出为 SVG，再看图一蓝线在 6.5 小时附近的读数，附上复核材料。
+> 把 PDF 里的图都导出为 SVG，再看图一蓝线在 6.5 和 7.5 小时是否都超过 70，附上复核材料。
 
 下列命令假设已安装 CLI，当前目录内有 [TideLab.pdf](../examples/TideLab.pdf)。文件含两页合成图表。使用新的输出目录，已有文件不会被覆盖。
 
@@ -21,13 +21,13 @@ node examples/agent.mjs dist/my-first-run
 plotweave inspect TideLab.pdf --page 1
 plotweave extract TideLab.pdf --check --out figures
 plotweave audit TideLab.pdf --page 1 --figure 1 --path 21 --at 6.5 --out blue
-plotweave verify blue/review.zip --source TideLab.pdf
+plotweave verify blue/review.zip --source TideLab.pdf --at 7.5
 ```
 
 1. **选线。** `inspect` 中图一有两条描边路径。编号 21 是蓝色 `#205cde`，编号 20 是橙色。图上的横轴 0–12、纵轴 0–100 均为线性。换图时根据颜色、线型、图例和实际坐标重新确认。编号随图和文件变化。
 2. **导出。** 五张 SVG 均成功回渲，`p1-f2.svg` 与 `p2-f2.svg` 含位图。逐项阅读 `figures/manifest.json` 的 `flags`、`check` 和 `evidence`。检查失败会保留可导出的文件，并在 `errors` 记录问题。
 3. **查数。** `--at 6.5` 根据标定后的坐标查找。目标恰好夹在 6.49597 和 6.50806 之间。这两列的状态均为 `path_only`。底层路径存在，页面上看不到对应的蓝色像素。`items[0].query.status` 为 `unsupported`，CSV 的 `value` 留空。`accepted.svg` 有两个独立的路径段。
-4. **交接。** `verify` 重算结果，提供 `--source` 时还会把原件摘要、裁剪像素及选中路径与原文件比较。成功时顶层状态为 `verified`。这份证据仍需人确认坐标、图例和选区含义。若双方只交换 ZIP，能检查内部一致性。真实性还需要可信原件。
+4. **交接。** `verify` 重算结果，提供 `--source` 时还会把原件摘要、裁剪像素及选中路径与原文件比较。成功时顶层状态为 `verified`。加上 `--at 7.5` 会从已复算的数据中查询第二个时刻，结果在顶层 `query`。路径和可见读数分别约为 74.72 和 74.64。复核失败时不返回查询结果。这份证据仍需人确认坐标、图例和选区含义。若双方只交换 ZIP，能检查内部一致性。真实性还需要可信原件。
 
 [重放脚本](../examples/agent.mjs) · [输出节选](../examples/trace.json) · [Skill 说明](../skills/plotweave/SKILL.md)
 

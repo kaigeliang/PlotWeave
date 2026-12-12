@@ -8,34 +8,41 @@ import m from '../../dist/runtime.mjs';
 import {imageTools} from '../pixels.mjs';
 import {pdfTools} from '../../web/pdf.mjs';
 
-const dir='dist/walk/',stage=dir+'stage/';
+const dir='dist/walk/',stage=dir+'story/';
 mkdirSync(stage,{recursive:true});mkdirSync('docs/images',{recursive:true});
 const json=f=>JSON.parse(read(f));
-const boxes=json(dir+'boxes.json'),session=json('dist/scene/trace.json');
+const boxes=json(dir+'boxes.json'),session=json('dist/meeting/trace.json');
 assert.deepEqual(session,json('examples/trace.json'));
 const assets={};
 const url=(b,t='png')=>'data:image/'+t+';base64,'+b.toString('base64');
-for(const key of [...Object.keys(boxes),'focus-chart','plain-chart','diff-chart']){
+for(const key of [...Object.keys(boxes),'focus-chart','plain-chart','supported-chart','presentation']){
   assets[key]=url(read(dir+key+'.png'));
 }
 for(const key of ['figure','accepted'])assets[key]=url(read(dir+key+'.svg'),'svg+xml');
 session.trace[1].fields.svg.forEach((f,i)=>{
-  assets['item'+i]=url(read('dist/scene/figures/'+f.replace('.svg','-render.png')));
+  assets['item'+i]=url(read('dist/meeting/figures/'+f.replace('.svg','-render.png')));
 });
 const api=pdfTools(m,{}),doc=m.Document.openDocument('examples/TideLab.pdf'),page=doc.loadPage(0);
 const image=api.render(page,{x0:0,y0:0},{l:0,t:0,r:640,b:800},1.5);
 assets.page=url(Buffer.from(imageTools(m).pngBytes(image)));
 page.destroy();doc.destroy();
-const film=[
-  ['hero',3.4],['open',3.2],['save',3.6],['inspect',3.2],['difference',3.4],
-  ['mix',3.5],['trace',3.7],['gallery',3.8],['look',3.8],['read',4.0],
-  ['export',3.6],['gap',3.6],
-  ['task',4.4],['cli0',4.0],['cli1',4.0],['cli2',5.1],['cli3',4.1],['answer',5.3]
-];
-const small=[['hero',2.4],['open',1.9],['save',2.0],['difference',1.7],['gallery',2.4],['look',1.8],['read',2.2],['export',1.9],['gap',2.5]];
-const agent=[['task',3],['cli0',2.6],['cli1',2.6],['cli2',3.6],['cli3',2.7],['answer',4]];
-const still=new Set(['gallery','gap','read','difference','task','answer']);
-const framesFor=(id)=>still.has(id)?1:13;
+const story=json('scripts/showcase/story.json');
+const geometry=json('dist/meeting/blue/audit.json').path.segs;
+assert(geometry.every(s=>s.length===4));
+assets.figureHi=url(Buffer.from(read(dir+'figure.svg','utf8').replace('width="531" height="233"','width="2124" height="932"')),'svg+xml');
+const tempo=1.09;
+const film=json(dir+'narration/timing.json').map(([id,frames])=>[id,frames/25/tempo]);
+const stamp=ms=>new Date(Math.round(ms)).toISOString().slice(11,23).replace('.',',');
+let time=0;
+write('dist/PlotWeave-demo.zh.srt',film.map(([id,len],i)=>{
+  const start=time;time+=len*1000;
+  return [i+1,stamp(start)+' --> '+stamp(time-60),story[i][2],''].join('\n');
+}).join('\n'));
+assert.deepEqual(film.map(r=>r[0]),story.map(r=>r[0]));
+const small=[['question',3.2],['delegate',2.9],['gallery',2.1],['geometry',2.75],['cover',2.65],['audit',2.5],['gap',2.4],['supported',2.9],['decision',3.1],['report',3.5]];
+const agent=[['cliTask',3.5],['cli0',2.8],['cli1',2.8],['cli2',3.4],['cli3',3.6],['cliEnd',3.4]];
+const still=new Set(['gap','geometry','outro','reveal']);
+const framesFor=(id)=>still.has(id)?1:['cover','vector','delegate','cliTask','handoff'].includes(id)?27:15;
 const file=(id,i)=>id+'-'+String(i).padStart(2,'0')+'.png';
 const posters=process.argv.includes('--posters');
 if(!process.argv.includes('--encode-only')){
@@ -43,8 +50,8 @@ if(!process.argv.includes('--encode-only')){
   try{
     const tab=await browser.newPage({offline:true});
     await tab.addScriptTag({path:resolve('scripts/showcase/stage.js')});
-    await tab.evaluate(data=>setup(data),{assets,session,boxes});
-    for(const [id] of film){
+    await tab.evaluate(data=>setup(data),{assets,session,boxes,story,geometry});
+    for(const [id] of [...film,...agent]){
       const n=framesFor(id);
       for(let i=posters?n-1:0;i<n;i++){
         const data=await tab.evaluate(args=>paint(args),[id,n>1?i/(n-1):1]);
@@ -64,10 +71,10 @@ function timeline(shots,name){
   let last;
   for(const [id,len] of shots){
     const n=framesFor(id);
-    const tick=.08;
+    const tick=name==='movie'?.08:.04;
     const move=(n-1)*tick;
     const hold=Math.max(0,len-move);
-    const before=id.startsWith('cli')||id==='hero'?0:Math.max(0,hold-.23);
+    const before=id.startsWith('cli')||['report','delegate','brief','handoff'].includes(id)?0:Math.max(0,hold*(id==='audit'?.33:.22));
     for(let i=0;i<n;i++){
       last=file(id,i);
       lines.push('file '+last,'duration '+(n===1?len:i===0?before+tick:i===n-1?hold-before:tick).toFixed(3));
@@ -80,7 +87,7 @@ function timeline(shots,name){
 }
 const duration=shots=>shots.reduce((sum,shot)=>sum+shot[1],0).toFixed(3);
 const movie=timeline(film,'movie');
-ff('-f','concat','-safe','0','-i',movie,'-vf','fps=25,format=yuv420p','-c:v','libx264','-preset','medium','-crf','15','-movflags','+faststart','-t',duration(film),'-an','dist/PlotWeave-demo.mp4');
+ff('-f','concat','-safe','0','-i',movie,'-i',dir+'narration/story.wav','-vf','fps=25,format=yuv420p','-c:v','libx264','-preset','medium','-crf','15','-movflags','+faststart','-t',duration(film),'-af','atempo='+tempo+',loudnorm=I=-16:TP=-1.5:LRA=9,apad','-ar','48000','-c:a','aac','-b:a','128k','dist/PlotWeave-demo.mp4');
 for(const [shots,name] of [[small,'studio'],[agent,'agent']]){
   const source=timeline(shots,name);
   const filter='fps=12.5,scale=960:-1:flags=lanczos';
