@@ -1,0 +1,16 @@
+import {
+  "kaigeliang/plotweave",
+  "kaigeliang/plotweave/ink",
+  "moonbitlang/core/json",
+}
+
+supported_targets = "+js"
+
+options(
+  link: {
+    "js": {
+      "exports": [ "inspect_trace", "detect", "vectorize", "metrics" ],
+      "format": "cjs",
+    },
+  },
+)
