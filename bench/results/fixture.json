@@ -4,9 +4,9 @@
     "counts": {
       "path_only": 86,
       "matched": 906,
-      "ambiguous": 1
+      "matched_steep": 1
     },
-    "mae": 0.008913801669051312,
+    "mae": 0.008905688763469402,
     "max": 0.029323095047814718,
     "checked_occluded": 74,
     "stats": {

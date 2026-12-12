@@ -33,7 +33,7 @@ async function drag(id,x,y,u,v){
 try{
   await p.goto(pathToFileURL(resolve('dist/PlotWeave.html')).href);
   await p.waitForSelector('#score b');await ready();
-  assert.equal(await p.locator('#score b').innerText(),'91.2%');
+  assert.equal(await p.locator('#score b').innerText(),'91.3%');
   assert.equal(await p.locator('#list button').count(),3);
   assert.equal(await val('x1'),'12');
   await p.screenshot({path:dir+'studio.png',fullPage:true});
@@ -44,10 +44,10 @@ try{
   assert.equal(Buffer.from(review['samples.csv']).toString(),csv.toString());
   write(dir+'figure.png',review['figure.png']);
   await click('[data-tool=point]');await p.click('#chart',{position:{x:160,y:95}});
-  assert((await p.locator('#score').innerText()).includes('905'));
-  await click('#undo');assert.equal(await p.locator('#score b').innerText(),'91.2%');
+  assert((await p.locator('#score').innerText()).includes('906'));
+  await click('#undo');assert.equal(await p.locator('#score b').innerText(),'91.3%');
   await click('[data-tool=mask]');await drag('#chart',.25,.1,.35,.93);
-  assert.notEqual(await p.locator('#score b').innerText(),'91.2%');await click('#undo');
+  assert.notEqual(await p.locator('#score b').innerText(),'91.3%');await click('#undo');
   await click('#svgTab');await p.waitForSelector('#metrics b');
   await p.screenshot({path:dir+'svg.png',fullPage:true});
   const svg=(await get('#saveSvg','figure.svg')).toString();

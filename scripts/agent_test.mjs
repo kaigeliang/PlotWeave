@@ -32,7 +32,7 @@ run(2,...opts);
 run(2,...opts,'--path','99999');
 const audited=run(3,...opts,'--path',String(id),'--require-complete');
 assert.equal(audited.items[0].counts.path_only,86);
-assert.equal(audited.items[0].accepted,906);
+assert.equal(audited.items[0].accepted,907);
 assert.equal(audited.items[0].longestReviewSpans[0].firstX,6);
 const replay=run(0,'verify','audit/review.zip');
 assert.equal(replay.status,'verified');
@@ -52,5 +52,5 @@ const raw=run(0,'audit','audit/figure.png',...selected,'--out','raster','--confi
 assert.equal(raw.items[0].mode,'raster');
 assert(raw.items[0].accepted>850);
 const fromGui=resolve('dist/checks/review.zip');
-if(existsSync(fromGui))assert.equal(run(0,'verify',fromGui).accepted,906);
+if(existsSync(fromGui))assert.equal(run(0,'verify',fromGui).accepted,907);
 console.log('PASS: isolated CLI, JSON, PDF, image, selections, no overwrite, exit 0/1/2/3, replay and modified CSV rejection');

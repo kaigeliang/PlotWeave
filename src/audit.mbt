@@ -11,6 +11,7 @@ pub(all) struct Sample {
   pixel_y : Double?
   path_y : Double?
   spread_px : Double?
+  aligned_visible : Double?
   status : String
 } derive(ToJson)
 
@@ -54,13 +55,13 @@ fn reason(
   if manual is Some(_) {
     return "manual"
   }
+  if masked {
+    return "excluded"
+  }
   if path is Some(p) && p.high - p.low > 1.0 {
     return "multi_path"
   }
   guard pick is Some(r) else {
-    if masked {
-      return "excluded"
-    }
     return if path is Some(_) { "path_only" } else { "missing" }
   }
   if dual {
@@ -126,11 +127,17 @@ pub fn audit(
         None => m.top <= f.top && m.bottom >= f.bottom
       })
     })
-    let status = reason(dual, paths[i], mid[i], delta, pin, masked)
+    let initial = reason(dual, paths[i], mid[i], delta, pin, masked)
+    let aligned = if dual && (initial == "ambiguous" || initial == "disagree") {
+      aligned_steep(i, paths, low, mid, high)
+    } else {
+      None
+    }
+    let status = if aligned is Some(_) { "matched_steep" } else { initial }
     let visible = pixel_y.map(y => f.y_value(y))
     let vector = path_y.map(y => f.y_value(y))
     let value = match status {
-      "matched" => vector
+      "matched" | "matched_steep" => vector
       "stable" => visible
       _ => None
     }
@@ -149,6 +156,7 @@ pub fn audit(
       pixel_y,
       path_y,
       spread_px: delta,
+      aligned_visible: aligned.map(y => f.y_value(y)),
       status,
       manual: pin.map(y => f.y_value(y.to_double())),
     })
@@ -179,11 +187,11 @@ fn number(n : Double?) -> String {
 pub fn Audit::csv(self : Audit) -> String {
   let buf = StringBuilder()
   buf.write_string(
-    "column,x,value,status,visible,vector,manual,pixel_y,path_y,spread_px\n",
+    "column,x,value,status,visible,vector,manual,pixel_y,path_y,spread_px,aligned_visible\n",
   )
   for s in self.samples {
     buf.write_string(
-      "\{s.column},\{s.x},\{number(s.value)},\{s.status},\{number(s.visible)},\{number(s.vector)},\{number(s.manual)},\{number(s.pixel_y)},\{number(s.path_y)},\{number(s.spread_px)}\n",
+      "\{s.column},\{s.x},\{number(s.value)},\{s.status},\{number(s.visible)},\{number(s.vector)},\{number(s.manual)},\{number(s.pixel_y)},\{number(s.path_y)},\{number(s.spread_px)},\{number(s.aligned_visible)}\n",
     )
   }
   buf.to_string()

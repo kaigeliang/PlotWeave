@@ -89,6 +89,7 @@ pub(all) struct Sample {
   pixel_y : Double?
   path_y : Double?
   spread_px : Double?
+  aligned_visible : Double?
   status : String
 } derive(ToJson)
 pub fn Sample::to_json(Self) -> Json

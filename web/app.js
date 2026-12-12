@@ -32,7 +32,7 @@ async function task(label,fn) {
   try {await pause();return await fn()} catch(err){message(err.message||String(err));console.error(err)}
   finally {running=false;document.body.classList.remove('wait');show('busy',false)}
 }
-const labels={matched:'双路吻合',stable:'取色稳定',missing:'未见曲线',manual:'手动记录',multi_path:'多重路径',path_only:'仅见路径',pixel_only:'仅见像素',ambiguous:'多个候选 / 粗线',disagree:'位置不符',unstable:'取色不稳',excluded:'已排除'};
+const labels={matched:'双路吻合',matched_steep:'陡线双侧吻合',stable:'取色稳定',missing:'未见曲线',manual:'手动记录',multi_path:'多重路径',path_only:'仅见路径',pixel_only:'仅见像素',ambiguous:'多个候选 / 粗线',disagree:'位置不符',unstable:'取色不稳',excluded:'已排除'};
 const reason=s=>s.status==='path_only'?(s.edge?'仅见路径 · 端点':'仅见路径'):labels[s.status];
 const good=s=>s.value!==undefined;
 const tone=s=>good(s)?'#138579':s.status==='missing'?'#bdc9cf':'#dc7336';
@@ -233,7 +233,7 @@ function drawTrace(box) {
   const bar=$('stripe');bar.width=a.length;const bg=ctx(bar);
   a.forEach((s,i)=>{bg.fillStyle=tone(s);bg.fillRect(i,0,1,20)});
   bg.fillStyle='#122932';bg.fillRect(focus,0,Math.max(1,a.length/350),20);
-  cells('numbers',[['横轴 X',fmt(s.x)],['路径 Y',fmt(s.vector)],['像素 Y',fmt(s.visible)],[s.manual!=null?'手动 Y':'当前判定',s.manual!=null?fmt(s.manual):reason(s),!good(s)]]);
+  cells('numbers',[['横轴 X',fmt(s.x)],['路径 Y',fmt(s.vector)],[s.aligned_visible==null?'像素 Y':'对齐后像素 Y',fmt(s.aligned_visible??s.visible)],[s.manual!=null?'手动 Y':'当前判定',s.manual!=null?fmt(s.manual):reason(s),!good(s)]]);
   all('#runs button').forEach((b,i)=>b.classList.toggle('active',runs[i].start<=focus&&focus<=runs[i].end));
 }
 function methodInfo() {
