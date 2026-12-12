@@ -1,0 +1,50 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "kaigeliang/plotweave/ink"
+
+// Values
+pub fn otsu(Bytes) -> Int
+
+pub fn threshold(Bytes, Int, Int, Int, invert? : Bool) -> Mask raise PaperError
+
+pub fn trace(Bytes, Int, Int, Int, Int, Bool) -> String raise PaperError
+
+// Errors
+pub suberror PaperError {
+  BadSize
+  BadOption
+  TooComplex
+}
+
+// Types and methods
+pub struct Mask {
+  width : Int
+  height : Int
+  // private fields
+}
+pub fn Mask::area(Self) -> Int
+pub fn Mask::clean(Self, Int) -> Self
+pub fn Mask::contours(Self) -> Array[Array[Point]]
+pub fn Mask::copy(Self) -> Self
+pub fn Mask::erode(Self, Int) -> Self raise PaperError
+pub fn Mask::get(Self, Int, Int) -> Bool
+pub fn Mask::new(Int, Int) -> Self raise PaperError
+pub fn Mask::path(Self) -> String
+pub fn Mask::regions(Self) -> Regions
+pub fn Mask::set(Self, Int, Int, Bool) -> Unit
+pub fn Mask::svg(Self) -> String
+
+pub(all) struct Point {
+  x : Int
+  y : Int
+}
+
+pub struct Regions {
+  // private fields
+}
+pub fn Regions::at(Self, Int, Int) -> Int
+pub fn Regions::count(Self) -> Int
+pub fn Regions::size(Self, Int) -> Int
+
+// Type aliases
+
+// Traits

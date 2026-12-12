@@ -1,0 +1,107 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "kaigeliang/plotweave"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn audit(Bytes, Int, Int, Settings, segments? : Array[Array[Double]]) -> Audit raise Invalid
+
+pub fn compare_pixels(Bytes, Bytes) -> Json raise Invalid
+
+pub fn infer(Array[Array[Double]], Array[Array[Double]], Int, Int) -> Frame?
+
+pub fn locate(Array[Mark], Double, Double) -> Array[Mark] raise Invalid
+
+pub fn locate_basic(Array[Mark], Double, Double) -> Array[Mark] raise Invalid
+
+pub fn parse_settings(String) -> Settings raise Invalid
+
+// Errors
+pub suberror Invalid {
+  Invalid(String)
+}
+
+// Types and methods
+pub(all) struct Anchor {
+  x : Int
+  y : Int
+} derive(ToJson, @json.FromJson)
+pub fn Anchor::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Anchor::to_json(Self) -> Json
+
+pub(all) struct Audit {
+  samples : Array[Sample]
+  accepted : Int
+  review : Int
+  missing : Int
+  mode : String
+} derive(ToJson)
+pub fn Audit::csv(Self) -> String
+pub fn Audit::to_json(Self) -> Json
+
+pub(all) struct Box {
+  left : Int
+  top : Int
+  right : Int
+  bottom : Int
+} derive(ToJson, @json.FromJson)
+pub fn Box::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Box::to_json(Self) -> Json
+
+pub(all) struct Frame {
+  left : Int
+  top : Int
+  right : Int
+  bottom : Int
+  x0 : Double
+  x1 : Double
+  y0 : Double
+  y1 : Double
+  log_x : Bool
+  log_y : Bool
+} derive(ToJson, @json.FromJson)
+pub fn Frame::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Frame::to_json(Self) -> Json
+pub fn Frame::x_value(Self, Double) -> Double
+pub fn Frame::y_value(Self, Double) -> Double
+
+pub(all) struct Mark {
+  l : Double
+  t : Double
+  r : Double
+  b : Double
+  kind : Int
+} derive(ToJson, @json.FromJson)
+pub fn Mark::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Mark::to_json(Self) -> Json
+
+pub(all) struct Sample {
+  column : Int
+  x : Double
+  value : Double?
+  visible : Double?
+  vector : Double?
+  manual : Double?
+  pixel_y : Double?
+  path_y : Double?
+  spread_px : Double?
+  status : String
+} derive(ToJson)
+pub fn Sample::to_json(Self) -> Json
+
+pub(all) struct Settings {
+  frame : Frame
+  color : Int
+  tolerance : Int
+  anchors : Array[Anchor]
+  masks : Array[Box]
+} derive(ToJson, @json.FromJson)
+pub fn Settings::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Settings::to_json(Self) -> Json
+pub fn Settings::validate(Self, Int, Int) -> Unit raise Invalid
+
+// Type aliases
+
+// Traits
