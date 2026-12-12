@@ -19,7 +19,7 @@
 <main>
   <aside id="library">
     <div class="between"><strong id="name">TideLab.pdf</strong><small id="pages"></small></div>
-    <div class="sheet"><canvas id="page"></canvas></div>
+    <div class="sheet"><canvas id="page" tabindex="0"></canvas></div>
     <div class="between pager"><button id="prev" title="上一页">‹</button><label>第 <input id="jump" type="number" min="1" value="1"> 页</label><button id="next" title="下一页">›</button></div>
     <div class="between"><h3 id="count">本页图形</h3><button id="crop" class="link">＋ 手动框选</button></div>
     <div id="list"></div>
@@ -29,7 +29,7 @@
   <section id="workspace">
     <div class="between row"><div class="tabs"><button id="auditTab">曲线核对</button><button id="svgTab">SVG 转换</button></div><small id="res"></small></div>
     <h1 id="title">正在加载本地引擎…</h1>
-    <div id="tools" class="toolbar"><button data-tool="look">查看</button><button data-tool="color">取色</button><button data-tool="frame">标定坐标</button><button data-tool="mask">排除图例</button><button data-tool="point">手动记点</button><div class="grow"></div><button id="undo">撤销</button></div>
+    <div id="tools" class="toolbar"><button data-tool="look">查看</button><button data-tool="color">取色</button><button data-tool="frame">标定坐标</button><button data-tool="mask">排除图例</button><button data-tool="point">手动记点</button><div class="grow"></div><label class="check original"><input type="checkbox" id="plain">只看原图</label><button id="undo">撤销</button></div>
     <div class="stage" id="stage"><canvas id="chart" tabindex="0" aria-label="图形预览，可用方向键逐列定位"></canvas></div>
     <div class="under"><span id="hint"></span><button class="link" id="reset">重置当前图</button></div>
     <div id="inspection">

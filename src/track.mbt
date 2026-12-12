@@ -15,23 +15,16 @@ priv struct Pick {
 
 ///|
 /// A shortest path through nonempty columns. A gap discounts continuity
-/// but is never filled. User measurements replace the candidates at their x.
+/// but is never filled. Manual notes remain independent of this search.
 fn Pixels::track(
   self : Pixels,
   cfg : Settings,
   tolerance : Int,
 ) -> FixedArray[Pick?] {
   let f = cfg.frame
-  let pins : Map[Int, Int] = Map([])
-  for p in cfg.anchors {
-    pins[p.x] = p.y
-  }
   let layers : Array[Layer] = []
   for x in f.left..<(f.right + 1) {
-    let runs = match pins.get(x) {
-      Some(y) => [Run::{ y: y.to_double(), width: 0, penalty: 0.0, }]
-      None => self.column(cfg, x, tolerance)
-    }
+    let runs = self.column(cfg, x, tolerance)
     if runs.is_empty() {
       continue
     }

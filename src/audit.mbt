@@ -82,7 +82,7 @@ fn reason(
 
 ///|
 /// With a PDF path supplied, only a stable visible trace corroborated by
-/// geometry is accepted. A pin can guide a track but is never auto-accepted.
+/// geometry is accepted. A manual note never changes the two source tracks.
 pub fn audit(
   rgba : Bytes,
   w : Int,
@@ -98,10 +98,9 @@ pub fn audit(
   let dual = !segments.is_empty()
   let paths = sample(f, segments)
   let data = pixels(rgba, w, cfg.color)
-  let raw = { ..cfg, anchors: [], }
-  let mid = data.track(raw, cfg.tolerance)
-  let low = data.track(raw, cfg.tolerance * 3 / 4)
-  let high = data.track(raw, cfg.tolerance * 5 / 4)
+  let mid = data.track(cfg, cfg.tolerance)
+  let low = data.track(cfg, cfg.tolerance * 3 / 4)
+  let high = data.track(cfg, cfg.tolerance * 5 / 4)
   let manual : Map[Int, Int] = Map([])
   for p in cfg.anchors {
     manual[p.x] = p.y

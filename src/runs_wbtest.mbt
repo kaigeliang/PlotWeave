@@ -48,5 +48,5 @@ test "global continuity, gaps and manual pins" {
   assert_true(picks[0] is Some({ y: 7.0, multiple: true, .. }))
   assert_true(picks[5] is None)
   c.anchors.push({ x: 5, y: 8, })
-  assert_true(pixels.track(c, 60)[5] is Some({ y: 8.0, width: 0, .. }))
+  assert_true(pixels.track(c, 60)[5] is None)
 }

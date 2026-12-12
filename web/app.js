@@ -107,16 +107,17 @@ async function navigate(n) {
   listPage();await choose(0);
 }
 function snapshot(){
-  return structuredClone({cfg,sel,auto,rect:current,tab:activeTab,history:history.slice(-30)});
+  return structuredClone({cfg,sel,auto,replayPath:mode==='replay'?paths[0]:null,rect:current,tab:activeTab,history:history.slice(-30)});
 }
 function remember(){if(cfg)saved.set(key(),snapshot())}
 function push(){history.push(structuredClone({cfg,sel,auto}));if(history.length>30)history.shift()}
 async function choose(i,tab) {
   index=i;current=regions[i];history=[];locked=false;drag=null;
   drawPage();all('#list button').forEach((b,j)=>b.classList.toggle('active',i===j));
-  txt('title',current.title||'手动选区 '+(index+1));
+  result=null;svgResult=null;txt('title',current.title||'手动选区 '+(index+1));
   if(doc) {
-    const k=ratio(current,1300);
+    const cap=ratio(current,1540);
+    const k=cap>=2?Math.floor(cap):cap;
     const v=pdf.render(page,meta,current,k);raw=viewCanvas(v);
     ({frame,paths}=pdf.selection(meta,current,v));
   } else {
@@ -129,7 +130,11 @@ async function choose(i,tab) {
   sel=paths.length?0:-1;auto=!!frame;
   cfg={frame:frame||{left:0,top:0,right:raw.width-1,bottom:raw.height-1,x0:0,x1:raw.width-1,y0:0,y1:raw.height-1,log_x:false,log_y:false},color:paths[0]?.color??0x205cde,tolerance:65,masks:[],anchors:[]};
   const prior=saved.get(key());
-  if(prior)({cfg,sel,auto,history}=structuredClone(prior));
+  if(prior){
+    ({cfg,sel,auto,history}=structuredClone(prior));
+    if(prior.replayPath&&!paths.length){paths=[prior.replayPath];$('paths').add(new Option('原始路径 '+paths[0].id,'0'))}
+  }
+  $('plain').checked=false;
   for(const c of ['l','t','r','b'])$('c'+c).value=Number(current[c].toFixed(3));
   $('method').options[0].disabled=!doc;$('method').value=doc?'native':'layers';
   $('applyCrop').disabled=!doc;
@@ -212,9 +217,9 @@ function drawTrace(box) {
     if(r.end-r.start<2||r.status==='missing')continue;
     g.fillStyle='#ed8a2819';g.fillRect(a[r.start].column,f.top,r.end-r.start+1,f.bottom-f.top);
   }
-  g.beginPath();g.strokeStyle='#ee7c29';g.lineWidth=2*u;
+  g.beginPath();g.strokeStyle='#de6323';g.lineWidth=2.1*u;g.setLineDash([5*u,3*u]);
   for(let i=1;i<a.length;i++){
-    const p=a[i-1],q=a[i];if(!good(q)&&q.path_y!=null&&p.path_y!=null){g.moveTo(p.column,p.path_y);g.lineTo(q.column,q.path_y)}
+    const p=a[i-1],q=a[i];if(!good(q)&&q.path_y!=null&&p.path_y!=null){if(i===1||good(p)||a[i-2].path_y==null)g.moveTo(p.column,p.path_y);g.lineTo(q.column,q.path_y)}
   }
   g.stroke();g.setLineDash([]);
   g.strokeStyle='#2d435b88';g.lineWidth=u;g.beginPath();g.moveTo(s.column,f.top);g.lineTo(s.column,f.bottom);g.stroke();
@@ -224,6 +229,7 @@ function drawTrace(box) {
   for(const p of cfg.anchors)dot(p.x,p.y,'#933ac0');
   if(box){g.strokeStyle='#f17121';g.strokeRect(box.left,box.top,box.right-box.left,box.bottom-box.top)}
   g.restore();
+  if($('plain').checked)chartBase(raw);
   const bar=$('stripe');bar.width=a.length;const bg=ctx(bar);
   a.forEach((s,i)=>{bg.fillStyle=tone(s);bg.fillRect(i,0,1,20)});
   bg.fillStyle='#122932';bg.fillRect(focus,0,Math.max(1,a.length/350),20);
@@ -315,17 +321,21 @@ async function batch(){
   zip('PlotWeave-figures',files);
   message('导出 '+report.items.length+' 个候选，'+report.errors.length+' 个错误，'+report.emptyPages.length+' 页未识别。详见清单。');
 }
+async function digest(data){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('')}
 async function bundle() {
-  const payload={version:1,source:filename,page:pageNo+1,rect:current,width:raw.width,height:raw.height,
+  const image=await png(raw);
+  const payload={imageHash:await digest(image),csvHash:await digest(enc.encode(result.csv)),version:1,source:filename,page:pageNo+1,rect:current,width:raw.width,height:raw.height,
     settings:cfg,path:paths[sel]||null,history:history.map(h=>({settings:h.cfg,pathId:paths[h.sel]?.id??null})),report:result.report};
-  zip(base()+'-audit',{'figure.png':await png(raw),'audit.json':pretty(payload),'samples.csv':enc.encode(result.csv),
+  zip(base()+'-audit',{'figure.png':image,'audit.json':pretty(payload),'samples.csv':enc.encode(result.csv),
     'README.txt':enc.encode('PlotWeave 0.1\nOpen the ZIP using 从复核包恢复. Pixel and path positions are in figure.png coordinates. value is withheld for every row requiring review. Numeric sampling of a drawn curve is not original experimental data.\n')});
 }
 async function restore(file) {
   if(file.size>30000000)throw Error('复核包过大');
-  const archive=fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:f=>['figure.png','audit.json'].includes(f.name)&&f.originalSize<40000000});
+  const archive=fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:f=>['figure.png','audit.json','samples.csv'].includes(f.name)&&f.originalSize<40000000});
   const d=JSON.parse(dec.decode(archive['audit.json']));
   if(d.version!==1||!archive['figure.png'])throw Error('无法识别的复核包');
+  if(!Array.isArray(d.report?.samples)||d.report.samples.length>8192||!archive['samples.csv'])throw Error('复核包内容不完整');
+  if(d.imageHash!==await digest(archive['figure.png']) || d.csvHash!==await digest(archive['samples.csv']))throw Error('图像或 CSV 与导出时的校验值不同');
   const c=await asImage(new Blob([archive['figure.png']]));
   if(c.width!==d.width||c.height!==d.height)throw Error('图像尺寸不匹配');
   const replay=JSON.parse(core.inspect_trace(bytes(c),c.width,c.height,JSON.stringify(d.settings),JSON.stringify(d.path?.segs||[])));
@@ -335,7 +345,8 @@ async function restore(file) {
   paths=d.path?[d.path]:[];cfg=d.settings;sel=d.path?0:-1;auto=false;mode='replay';
   if(d.path)$('paths').add(new Option('原始路径 '+d.path.id,'0'));
   analyze();
-  const same=JSON.stringify(replay.report.samples.map(({status,value})=>[status,value]))===JSON.stringify(d.report.samples.map(({status,value})=>[status,value]));
+  const stripped=d.report.samples.map(({edge,...s})=>s);
+  const same=JSON.stringify(replay.report)===JSON.stringify({...d.report,samples:stripped}) && replay.csv===dec.decode(archive['samples.csv']);
   message(same?'重算完成，判定和值与包内记录一致':'重算结果与包内记录不同，请核对。');
 }
 function update(fn) {
@@ -359,7 +370,7 @@ $('page').onpointerup=e=>{
   if(i>=0)task('读取区域',()=>choose(i));else drawPage();
 };
 $('chart').onpointerdown=e=>{
-  if(running||activeTab!=='audit')return;
+  if(running||activeTab!=='audit'||!result)return;
   $('chart').setPointerCapture(e.pointerId);drag=coords(e,$('chart'),raw.width,raw.height);
 };
 $('chart').onpointermove=e=>{
@@ -386,6 +397,7 @@ $('chart').onkeydown=e=>{
     e.preventDefault();focus=clamp(focus+(e.key==='ArrowRight'?1:-1),0,result.report.samples.length-1);locked=true;drawTrace()
   }
 };
+$('plain').onchange=()=>drawTrace();
 $('stripe').onclick=e=>{focus=coords(e,$('stripe'),result.report.samples.length,1)[0];locked=true;drawTrace()};
 $('nextIssue').onclick=()=>selectRun(runs[(runs.findIndex(r=>focus>=r.start&&focus<=r.end)+1)%runs.length]);
 all('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
