@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Local agent contract. One JSON object on stdout; diagnostics go to stderr.
 import fs from 'node:fs';
-import {join,resolve} from 'node:path';
+import {basename,join,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {zipSync,unzipSync} from 'fflate';
 import m from '../dist/runtime.mjs';
@@ -16,7 +16,7 @@ const contract={
     inspect:'INPUT [--page N] [--panels] [--crop L,T,R,B]',
     extract:'INPUT --out NEW_DIR [--page N] [--figure N | --crop L,T,R,B] [--panels] [--format svg|png|mono|layers] [--colors 2..16] [--level -1..255] [--exact] [--check] [--max-mae 0..255] [--require-vector]',
     audit:'INPUT --out NEW_DIR --page N (--figure N | --crop L,T,R,B) [--path ID | --pixels] [--config SETTINGS.json] [--tolerance 4..180] [--color RRGGBB] [--require-complete]',
-    verify:'REVIEW.zip',
+    verify:'REVIEW.zip [--source ORIGINAL_PDF_OR_IMAGE]',
     schema:'print the CLI contract, coordinate conventions and exit codes'
   },
   coordinates:'One-based pages and figures. Crops are PDF points (image pixels for PNG/JPEG), top-left origin, exclusive right/bottom. Calibration frame, masks and anchors use inclusive rendered pixel indices.',
@@ -37,7 +37,39 @@ function analyze(v,cfg,path){
   if(ans.error)fail(ans.error);
   return ans
 }
-function verify(data) {
+function localFile(name,limit=100000000) {
+  const stat=fs.statSync(name);
+  if(!stat.isFile()||stat.size>limit)fail('expected a local file up to '+limit+' bytes');
+  return fs.readFileSync(name)
+}
+function sourceEvidence(file,d,v){
+  const data=localFile(file);
+  const info={sha256:sha(data),hashMatch:false,pixelsMatch:false,pathMatch:false,ok:false};
+  if(!d.sourceHash||d.sourceHash!==info.sha256)return info;
+  info.hashMatch=true;
+  const r=d.rect;
+  if(!r||![r.l,r.t,r.r,r.b].every(Number.isFinite)||!Number.isInteger(d.page)||d.page<1)return info;
+  const isPDF=data.subarray(0,1024).includes('%PDF-');
+  const doc=isPDF?m.Document.openDocument(data,'application/pdf'):null;
+  let page;
+  try{
+    if(d.page>(doc?.countPages()||1)||doc?.needsPassword())return info;
+    page=doc?.loadPage(d.page-1);
+    const api=pdfTools(m,core),meta=page?api.inspect(page):decodeImage(data);
+    if(r.l<0||r.t<0||r.r>meta.w||r.b>meta.h||r.r-r.l<2||r.b-r.t<2)return info;
+    const ref=page?api.render(page,meta,r,api.viewSize(r).scale):rasterCrop(meta,r);
+    info.pixelsMatch=v.w===ref.w&&v.h===ref.h&&Buffer.from(v.data).equals(Buffer.from(ref.data));
+    if(d.path==null)info.pathMatch=null;
+    else if(page){
+      const candidate=api.selection(meta,r,ref).paths.find(p=>p.id===d.path.id);
+      info.pathMatch=!!candidate&&candidate.color===d.path.color&&candidate.dashed===d.path.dashed&&
+        JSON.stringify(candidate.segs)===JSON.stringify(d.path.segs);
+    }
+    info.ok=info.pixelsMatch&&info.pathMatch!==false;
+    return info
+  }finally{page?.destroy();doc?.destroy()}
+}
+function verify(data,original) {
   if(data.length>30000000)fail('review package exceeds 30 MB');
   const files=unzipSync(data,{filter:f=>['figure.png','audit.json','samples.csv'].includes(f.name)&&f.originalSize<=40000000});
   if(!files['figure.png']||!files['samples.csv']||!files['audit.json'])fail('incomplete review package');
@@ -48,15 +80,18 @@ function verify(data) {
   const v=decodeImage(image);
   const {report,csv:rerun}=analyze(v,d.settings,d.path);
   const clean=d.report.samples.map(({edge,...s})=>s);
-  const same=hashes&&d.width===v.w&&d.height===v.h&&JSON.stringify(report)===JSON.stringify({...d.report,samples:clean})&&Buffer.from(csv).equals(Buffer.from(rerun));
-  return emit(same?'verified':'mismatch',{hashes,accepted:report.accepted,total:report.samples.length,scope:'Internal replay only. Not proof of authorship or source authenticity.'},same?0:1)
+  const replay=hashes&&d.width===v.w&&d.height===v.h&&JSON.stringify(report)===JSON.stringify({...d.report,samples:clean})&&Buffer.from(csv).equals(Buffer.from(rerun));
+  const source=original?sourceEvidence(original,d,v):undefined;
+  const same=replay&&(!source||source.ok);
+  const scope=source?'Source bytes, crop pixels and selected geometry. Calibration and authenticity still need review.':'Package replay only. Add --source to compare the local original.';
+  return emit(same?'verified':'mismatch',{hashes,replay,source,accepted:report.accepted,total:report.samples.length,scope},same?0:1)
 }
 const selection=['page','figure','crop','panels'];
 const allowed={
   inspect:['page','panels','crop'],
   extract:[...selection,'out','format','colors','level','exact','check','max-mae','require-vector'],
   audit:[...selection,'out','path','config','tolerance','color','pixels','require-complete'],
-  verify:[]
+  verify:['source']
 };
 function options(cmd,args) {
   const opts=Object.create(null);
@@ -120,10 +155,8 @@ async function main(args){
   const input=args.shift();
   if(!input)fail('missing input file');
   const opts=options(cmd,args);
-  const stat=fs.statSync(input);
-  if(!stat.isFile()||stat.size>100000000)fail('expected a local file up to 100 MB');
-  const data=fs.readFileSync(input);
-  if(cmd==='verify')return verify(data);
+  const data=localFile(input,cmd==='verify'?30000000:100000000);
+  if(cmd==='verify')return verify(data,opts.source);
   const pdf=data.subarray(0,1024).includes('%PDF-');
   const doc=pdf?m.Document.openDocument(data,'application/pdf'):null;
   const raster=pdf?null:decodeImage(data);
@@ -136,7 +169,7 @@ async function main(args){
     if(!created){fs.mkdirSync(opts.out);created=true}
     fs.writeFileSync(join(opts.out,name),raw,{flag:'wx'});
   };
-  const configuration=opts.config?JSON.parse(fs.readFileSync(opts.config,'utf8')):null;
+  const configuration=opts.config?JSON.parse(localFile(opts.config,500000)):null;
   const check=opts.check?(await import('./render-check.mjs')).renderCheck:null;
   let review=false;
   for(let n=opts.page||1;n<=(opts.page||total);n++){
@@ -152,11 +185,10 @@ async function main(args){
       for(const [i,r] of regions.entries()){
         if(opts.figure&&opts.figure!==i+1)continue;
         const name='p'+n+'-f'+(i+1),item={page:n,figure:i+1,region:r};
-        const cap=Math.min(4,1540/Math.max(r.r-r.l,r.b-r.t)),scale=cap>=2?Math.floor(cap):cap;
-        const v=p?{w:Math.ceil((r.r-r.l)*scale),h:Math.ceil((r.b-r.t)*scale),scale}:null;
+        const v=p?tools.viewSize(r):null;
         const {frame,paths}=p?tools.selection(layout,r,v):{frame:null,paths:[]};
         let cache;
-        const view=()=>cache??=(p?tools.render(p,layout,r,scale):rasterCrop(raster,r));
+        const view=()=>cache??=(p?tools.render(p,layout,r,v.scale):rasterCrop(raster,r));
         if(cmd==='inspect'){
           const {w,h}=v||{w:Math.ceil(r.r)-Math.floor(r.l),h:Math.ceil(r.b)-Math.floor(r.t)};
           Object.assign(item,{w,h,frame,pathCount:paths.length,paths:paths.slice(0,80).map(({id,color,segs,dashed})=>({id,color:color.toString(16).padStart(6,'0'),segments:segs.length,dashed}))});
@@ -216,10 +248,12 @@ async function main(args){
           if(opts.tolerance)cfg.tolerance=opts.tolerance;
           if(cfg.color==null)fail('pixel-only audit needs --color RRGGBB or a configured color');
           const image=view(),result=analyze(image,cfg,path),png=pngBytes(image);
-          const content={version:1,sourceHash:report.sourceHash,page:n,rect:r,width:image.w,height:image.h,settings:cfg,path,history:[],report:result.report,imageHash:sha(png),csvHash:sha(result.csv)};
+          const content={version:1,source:basename(input),sourceHash:report.sourceHash,page:n,rect:r,width:image.w,height:image.h,settings:cfg,path,history:[],report:result.report,imageHash:sha(png),csvHash:sha(result.csv)};
           const json=JSON.stringify(content);
+          const archive=zipSync({'audit.json':Buffer.from(json),'samples.csv':Buffer.from(result.csv),'figure.png':png});
+          if(archive.length>30000000||Buffer.byteLength(json)>40000000||png.length>40000000)fail('review package too large; choose a smaller crop');
           save('samples.csv',result.csv);save('audit.json',json);save('figure.png',png);
-          save('review.zip',zipSync({'audit.json':Buffer.from(json),'samples.csv':Buffer.from(result.csv),'figure.png':png}));
+          save('review.zip',archive);
           const {accepted,missing,mode,samples}=result.report;
           const counts={};for(const s of samples)counts[s.status]=(counts[s.status]||0)+1;
           const spans=[];

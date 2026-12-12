@@ -24,6 +24,11 @@ export function pdfTools(m, core) {
   function align(rect,w,h){
     return {...rect,l:Math.floor(rect.l),t:Math.floor(rect.t),r:Math.min(w,Math.ceil(rect.r)),b:Math.min(h,Math.ceil(rect.b))}
   }
+  function viewSize(r) {
+    const cap=Math.min(4,1540/Math.max(r.r-r.l,r.b-r.t));
+    const scale=cap>=2?Math.floor(cap):cap;
+    return {w:Math.ceil((r.r-r.l)*scale),h:Math.ceil((r.b-r.t)*scale),scale}
+  }
   function inspect(page) {
     const [x0,y0,x1,y1]=page.getBounds(), w=x1-x0,h=y1-y0;
     if (!(w>1 && h>1 && w<=100000 && h<=100000)) throw Error('页面尺寸超限');
@@ -202,5 +207,5 @@ export function pdfTools(m, core) {
       .map(p=>({...p,segs:p.segs.map(shift)}));
     return {frame,paths}
   }
-  return {inspect,render,exportSVG,selection,align};
+  return {inspect,render,exportSVG,selection,align,viewSize};
 }

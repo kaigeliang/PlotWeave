@@ -1,8 +1,10 @@
 // Black-box tests for the public, offline artifact. No test hooks in the app.
 import {chromium} from 'playwright';
+import {execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs';
+import {readFileSync as read,writeFileSync as write,mkdirSync,mkdtempSync} from 'node:fs';
 import {unzipSync,zipSync} from 'fflate';
 import assert from 'node:assert/strict';
 const dir='dist/checks/';
@@ -73,6 +75,15 @@ try{
   await load('#auditFile',dir+'review.zip');
   assert((await p.locator('#toast').innerText()).includes('一致'));
   assert.deepEqual(await get('#csv','restored.csv'),csv);
+  const out=mkdtempSync(resolve(tmpdir(),'plotweave-cross-'))+'/handoff';
+  const cmd=resolve('dist/plotweave/scripts/plotweave.mjs');
+  execFileSync(process.execPath,[cmd,'audit','examples/TideLab.pdf','--page','1','--figure','1','--path','21','--out',out]);
+  await load('#file',out+'/review.zip');
+  assert((await p.locator('#toast').innerText()).includes('一致'));
+  assert((await p.locator('#name').innerText()).includes('TideLab.pdf'));
+  await click('[data-tool=point]');await p.click('#chart',{position:{x:160,y:95}});
+  const edited=unzipSync(await get('#bundle','handed-back.zip'));
+  assert.equal(JSON.parse(Buffer.from(edited['audit.json'])).settings.anchors.length,1);
   await load('#file',dir+'figure.png');
   assert(await p.isDisabled('#batch'));
   await click('[data-tool=frame]');await drag('#chart',.1,.1,.9,.9);
@@ -91,7 +102,7 @@ try{
     if(width===390)await p.screenshot({path:dir+'mobile.png',fullPage:true});
   }
   assert.deepEqual(errors,[]);assert.deepEqual(network,[]);
-  console.log('PASS: offline workflow, path and bitmap SVG, metrics, log axes, crop, correction, CSV/ZIP replay, 4 widths, 0 network requests');
+  console.log('PASS: offline workflow, path and bitmap SVG, metrics, log axes, crop, correction, CLI review handoff and ZIP replay, 4 widths, 0 network requests');
 }finally{
   if(errors.length)console.log(errors.slice(0,3));await browser.close();
 }

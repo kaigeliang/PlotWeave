@@ -37,6 +37,7 @@ const reason=s=>s.status==='path_only'?(s.edge?'仅见路径 · 端点':'仅见�
 const good=s=>s.value!==undefined;
 const tone=s=>good(s)?'#138579':s.status==='missing'?'#bdc9cf':'#dc7336';
 const pdf=pdfTools(m,core);
+let sourceHash='',originRecord=null;
 let doc,page,meta,regions=[],index=0,pageNo=0,filename='',source=null,thumb,current,raw,frame,paths=[],cfg,sel=-1;
 let activeTab='audit',tool='look',result,focus=0,locked=false,runs=[],history=[],svgResult,comparison='output',drag,mode='pdf',saved=new Map(),auto=false;
 const key=()=>pageNo+':'+index;
@@ -71,8 +72,10 @@ function listPage() {
 }
 async function asImage(blob) {
   const img=await createImageBitmap(blob);
-  const k=Math.min(1,2800/Math.max(img.width,img.height));
-  const c=canvas(Math.max(2,Math.round(img.width*k)),Math.max(2,Math.round(img.height*k)));
+  if(img.width<2||img.height<2||img.width>8192||img.height>8192||img.width*img.height>12000000){
+    img.close();throw Error('图片需为 2–8192 像素每边，且不超过 1200 万像素')
+  }
+  const c=canvas(img.width,img.height);
   const g=ctx(c);g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);img.close();return c;
 }
 async function load(data,name,isPDF) {
@@ -81,6 +84,7 @@ async function load(data,name,isPDF) {
     next=m.Document.openDocument(data,'application/pdf');
     if(next.needsPassword()||!next.countPages()){next.destroy();throw Error('请使用已解密且包含页面的 PDF')}
   } else img=await asImage(new Blob([data]));
+  sourceHash=await digest(data);originRecord=null;
   page?.destroy();doc?.destroy();doc=next;page=null;source=img;mode=isPDF?'pdf':'image';
   saved.clear();filename=name;txt('name',name);$('name').title=name;
   $('batch').disabled=!doc;await navigate(0);
@@ -116,8 +120,7 @@ async function choose(i,tab) {
   drawPage();all('#list button').forEach((b,j)=>b.classList.toggle('active',i===j));
   result=null;svgResult=null;txt('title',current.title||'手动选区 '+(index+1));
   if(doc) {
-    const cap=ratio(current,1540);
-    const k=cap>=2?Math.floor(cap):cap;
+    const k=pdf.viewSize(current).scale;
     const v=pdf.render(page,meta,current,k);raw=viewCanvas(v);
     ({frame,paths}=pdf.selection(meta,current,v));
   } else {
@@ -291,7 +294,7 @@ async function convert(){
 }
 async function batch(){
   if(!doc)return;
-  const files={},report={source:filename,items:[],errors:[],emptyPages:[]};
+  const files={},report={source:filename,sourceHash,items:[],errors:[],emptyPages:[]};
   let length=0;
   for(let i=0;i<doc.countPages();i++){
     txt('busy','导出自动选区 · '+(i+1)+' / '+doc.countPages());await pause();
@@ -318,10 +321,15 @@ async function batch(){
 async function digest(data){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('')}
 async function bundle() {
   const image=await png(raw);
-  const payload={imageHash:await digest(image),csvHash:await digest(enc.encode(result.csv)),version:1,source:filename,page:pageNo+1,rect:current,width:raw.width,height:raw.height,
+  const original=mode==='replay'&&index===0?originRecord:{source:filename,sourceHash,page:pageNo+1,rect:current};
+  const payload={imageHash:await digest(image),csvHash:await digest(enc.encode(result.csv)),version:1,...original,width:raw.width,height:raw.height,
     settings:cfg,path:paths[sel]||null,history:history.map(h=>({settings:h.cfg,pathId:paths[h.sel]?.id??null})),report:result.report};
-  zip(base()+'-audit',{'figure.png':image,'audit.json':pretty(payload),'samples.csv':enc.encode(result.csv),
-    'README.txt':enc.encode('PlotWeave 0.1\nOpen the ZIP using 从复核包恢复. Pixel and path positions are in figure.png coordinates. value is withheld for every row requiring review. Numeric sampling of a drawn curve is not original experimental data.\n')});
+  const record=pretty(payload);
+  if(image.length>40000000||record.length>40000000)throw Error('复核包过大，请缩小选区');
+  const packageBytes=fflate.zipSync({'figure.png':image,'audit.json':record,'samples.csv':enc.encode(result.csv),
+    'README.txt':enc.encode('PlotWeave 0.1\nOpen the ZIP using 从复核包恢复. Pixel and path positions are in figure.png coordinates. value is withheld for every row requiring review. Numeric sampling of a drawn curve is not original experimental data.\n')},{level:5});
+  if(packageBytes.length>30000000)throw Error('复核包过大，请缩小选区');
+  download(base()+'-audit.zip',packageBytes,'application/zip')
 }
 async function restore(file) {
   if(file.size>30000000)throw Error('复核包过大');
@@ -335,7 +343,9 @@ async function restore(file) {
   const replay=JSON.parse(core.inspect_trace(bytes(c),c.width,c.height,JSON.stringify(d.settings),JSON.stringify(d.path?.segs||[])));
   if(replay.error)throw Error(replay.error);
   if(d.path && (!Number.isInteger(d.path.id)||!Array.isArray(d.path.segs)||!Number.isInteger(d.path.color)))throw Error('路径字段不完整');
-  await load(archive['figure.png'],'复核 · '+String(d.source).slice(0,120),false);
+  const sourceName=typeof d.source==='string'?d.source.slice(0,120):'figure.png';
+  await load(archive['figure.png'],'复核 · '+sourceName,false);
+  originRecord={source:sourceName,sourceHash:d.sourceHash,page:d.page,rect:d.rect};
   paths=d.path?[d.path]:[];cfg=d.settings;sel=d.path?0:-1;auto=false;mode='replay';
   if(d.path)$('paths').add(new Option('原始路径 '+d.path.id,'0'));
   analyze();
@@ -436,7 +446,7 @@ function opened(f){
   if(f.size>100000000)return message('请使用小于 100 MB 的文件');
   task('解析本地文件',async()=>{
     const data=new Uint8Array(await f.arrayBuffer());
-    if(f.name.endsWith('.zip'))return restore(f);
+    if(/\.zip$/i.test(f.name))return restore(f);
     await load(data,f.name,/\.pdf$/i.test(f.name)||f.type==='application/pdf')
   })
 }
