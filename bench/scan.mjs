@@ -26,7 +26,7 @@ for(const id of Object.keys(data).sort()){
       const empty={before:[],after:[]};record.pages[n]=empty;
       let page;
       try {
-        const cache=join(root,'cache',hash+'-'+n+'.gz');
+        const cache=join(root,'cache',hash+'-v2-'+n+'.gz');
         let features;
         if(existsSync(cache))features=JSON.parse(gunzipSync(read(cache)));
         else{

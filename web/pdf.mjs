@@ -19,8 +19,23 @@ export function pdfTools(m, core) {
     const shift=[1,0,0,1,-x0,-y0];
     const marks=[],paths=[],captions=[],lines=[],rules=[];
     let remaining=350000, serial=0;
-    const add=(box,kind)=>{if(marks.length<100001)marks.push(mark(box,kind))};
+    const clips=[[0,0,w,h]];
+    function clipped([l,t,r,b]){
+      const [x,y,u,v]=clips.at(-1);
+      return [Math.max(x,l),Math.max(y,t),Math.min(r,u),Math.min(b,v)];
+    }
+    const add=(rect,kind)=>{
+      const box=kind<2?clipped(rect):rect;
+      if(marks.length<100001&&box[0]<=box[2]&&box[1]<=box[3])marks.push(mark(box,kind))
+    };
     const device=new m.Device({
+      clipPath(p,odd,t){clips.push(clipped(p.getBounds(null,t)))},
+      clipStrokePath(p,s,t){clips.push(clipped(p.getBounds(s,t)))},
+      clipText(o,t){clips.push(clipped(o.getBounds(null,t)))},
+      clipStrokeText(o,s,t){clips.push(clipped(o.getBounds(s,t)))},
+      clipImageMask(im,t){clips.push(clipped(bounds(im,t)))},
+      beginMask(area){clips.push(clipped(area))},
+      popClip(){if(clips.length>1)clips.pop()},
       fillPath(p,odd,t,cs,col,alpha) {
         if(alpha>0 && rgb(cs,col)!==0xffffff) add(p.getBounds(null,t),0);
       },
@@ -66,7 +81,7 @@ export function pdfTools(m, core) {
         const title=labels[n++]||(line.text||'').trim();
         const caption=/^(fig(?:ure)?\.?|table|图|表)\s*[\d一二三四五六七八九十]/i.test(title);
         const rect=[x-x0,y-y0,x+width-x0,y+height-y0];
-        add(rect,caption?3:2);
+        add(rect,caption?(/^(table|表)/i.test(title)?4:3):2);
         if(caption)captions.push({...mark(rect,3),title});
         lines.push({...mark(rect,2),title});
       }
@@ -74,7 +89,7 @@ export function pdfTools(m, core) {
     const found=JSON.parse(core.detect(JSON.stringify(marks),w,h));
     const regions=Array.isArray(found)?found:[];
     for(const region of regions) {
-      const candidate=captions.filter(c=>c.l<region.r && c.l>=region.l-38 && c.t>=region.b-6 && c.t<=region.b+44)
+      const candidate=captions.filter(c=>c.l<region.r && c.l>=region.l-38 && ((c.t>=region.b-6 && c.t<=region.b+44)||(/^(table|表)/i.test(c.title)&&c.b>=region.t-45&&c.b<=region.t+7)))
         .sort((a,b)=>a.t-b.t)[0];
       if(candidate)region.title=candidate.title.slice(0,110);
     }

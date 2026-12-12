@@ -55,13 +55,13 @@ fn ruled(
   }
   let candidates = []
   for g in groups {
-    if g.b - g.t < 16.0 || g.b - g.t > h * 0.6 {
+    if g.b - g.t < 16.0 || g.b - g.t > h * 0.83 {
       continue
     }
     if !caps.any(c => {
         shares_x(g, c) &&
         (
-          (c.t >= g.b - 4.0 && c.t - g.b < 55.0) ||
+          (c.t >= g.b - 4.0 && c.t - g.b < 55.0 + (g.b - g.t) * 0.25) ||
           (c.b <= g.t + 4.0 && g.t - c.b < 55.0)
         )
       }) {
@@ -83,10 +83,33 @@ fn should_join(a : Mark, b : Mark, caps : Array[Mark]) -> Bool {
   if x > 0.55 * min_w && y > 0.55 * min_h {
     return true
   }
+  // Keep a separately captioned table apart from its neighboring figure.
+  for c in caps {
+    if c.kind != 4 {
+      continue
+    }
+    let owns_a = shares_x(c, a) &&
+      (
+        (c.b <= a.t + 6.0 && a.t - c.b < 52.0) ||
+        (c.t >= a.b - 4.0 && c.t - a.b < 27.0)
+      )
+    let owns_b = shares_x(c, b) &&
+      (
+        (c.b <= b.t + 6.0 && b.t - c.b < 52.0) ||
+        (c.t >= b.b - 4.0 && c.t - b.b < 27.0)
+      )
+    if owns_a != owns_b &&
+      (
+        x <= 0.15 * min_w ||
+        (y <= 0.1 * min_h && (y < -10.0 || x < 0.7 * min_w))
+      ) {
+      return false
+    }
+  }
   if x > 0.28 * min_w && y >= -22.0 && !between(a, b, caps) {
     return true
   }
-  if x < -42.0 || y < 0.32 * min_h {
+  if x < -140.0 || y < 0.32 * min_h {
     return false
   }
   let mut ca = false
@@ -107,7 +130,7 @@ fn should_join(a : Mark, b : Mark, caps : Array[Mark]) -> Bool {
       cb = true
     }
   }
-  if ca && cb {
+  if (ca && cb) || x < -40.0 {
     return false
   }
   x >= -30.0 || (a.t - b.t).abs() < 10.0 || (a.b - b.b).abs() < 10.0
@@ -128,6 +151,23 @@ pub fn locate(
   }
   for table in ruled(marks, caps, w, h) {
     found.push(table)
+  }
+  let text = marks.filter(m => m.kind == 2)
+  if text.length() * caps.length() < 120000 {
+    for cap in caps {
+      if cap.kind == 4 &&
+        !found.any(r => {
+          shares_x(r, cap) &&
+          (
+            (r.t >= cap.b - 5.0 && r.t - cap.b < 45.0) ||
+            (r.b <= cap.t + 5.0 && cap.t - r.b < 30.0)
+          )
+        }) {
+        if table_rows(cap, text, w) is Some(row) {
+          found.push(row.clip(w, h, 2.0))
+        }
+      }
+    }
   }
   let groups : Array[Mark] = []
   for g in found {

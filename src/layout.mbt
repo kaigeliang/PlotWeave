@@ -1,6 +1,6 @@
 ///|
 /// PDF points, exclusive right/bottom. Kind 0 graphic, 1 image, 2 text,
-/// 3 caption. Detection uses geometry only, without sending text anywhere.
+/// 3 figure caption, 4 table caption. Detection uses geometry only, without sending text anywhere.
 pub(all) struct Mark {
   l : Double
   t : Double
