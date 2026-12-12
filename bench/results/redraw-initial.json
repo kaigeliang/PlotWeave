@@ -1,0 +1,316 @@
+{
+  "values": {
+    "total": 5766,
+    "common": 4864,
+    "visualRedraw": {
+      "coverage": 1,
+      "accepted": 5766,
+      "mae": 0.032799214360041705,
+      "commonMAE": 0.03383716565583889
+    },
+    "pathOnly": {
+      "coverage": 1,
+      "accepted": 5766,
+      "mae": 9.699085461447688e-7,
+      "commonMAE": 9.664334122730816e-7
+    },
+    "pixelsOnly": {
+      "coverage": 0.8544918487686438,
+      "accepted": 4927,
+      "mae": 0.14218924683320727,
+      "commonMAE": 0.1374933368803129
+    },
+    "dual": {
+      "coverage": 0.8435657301422129,
+      "accepted": 4864,
+      "mae": 9.664334122730816e-7,
+      "commonMAE": 9.664334122730816e-7
+    }
+  },
+  "native": {
+    "meanMAE": 0.2700131172839506,
+    "meanBlueIoU": 0.9832331413119836
+  },
+  "redraw": {
+    "meanMAE": 0.31415439814814816,
+    "meanBlueIoU": 0.9477624903669811
+  },
+  "occlusions": [
+    {
+      "page": 7,
+      "case": "occlusion",
+      "columns": 145,
+      "pathOnly": 145,
+      "pixelsOnly": 0,
+      "dual": 0,
+      "statuses": {
+        "path_only": 145
+      }
+    },
+    {
+      "page": 8,
+      "case": "same-color distractor",
+      "columns": 145,
+      "pathOnly": 145,
+      "pixelsOnly": 145,
+      "dual": 0,
+      "statuses": {
+        "disagree": 145
+      }
+    }
+  ],
+  "charts": [
+    {
+      "page": 1,
+      "points": 13,
+      "values": {
+        "total": 961,
+        "common": 958,
+        "visualRedraw": {
+          "coverage": 1,
+          "accepted": 961,
+          "mae": 0.027289214360041263,
+          "commonMAE": 0.0272825756784965
+        },
+        "pathOnly": {
+          "coverage": 1,
+          "accepted": 961,
+          "mae": 0.0000011156731165566204,
+          "commonMAE": 0.0000011160456709104857
+        },
+        "pixelsOnly": {
+          "coverage": 0.9968782518210197,
+          "accepted": 958,
+          "mae": 0.10402470708081632,
+          "commonMAE": 0.10402470708081632
+        },
+        "dual": {
+          "coverage": 0.9968782518210197,
+          "accepted": 958,
+          "mae": 0.0000011160456709104857,
+          "commonMAE": 0.0000011160456709104857
+        }
+      },
+      "native": {
+        "mae": 0.2617865740740741,
+        "blueIoU": 0.9833546734955185,
+        "renderer": "@resvg/resvg-wasm 2.6.2"
+      },
+      "redraw": {
+        "mae": 0.30099583333333335,
+        "blueIoU": 0.9367658085478631,
+        "renderer": "@resvg/resvg-wasm 2.6.2"
+      }
+    },
+    {
+      "page": 2,
+      "points": 13,
+      "values": {
+        "total": 961,
+        "common": 869,
+        "visualRedraw": {
+          "coverage": 1,
+          "accepted": 961,
+          "mae": 0.03462447190426647,
+          "commonMAE": 0.03709437715765261
+        },
+        "pathOnly": {
+          "coverage": 1,
+          "accepted": 961,
+          "mae": 7.736653813217702e-7,
+          "commonMAE": 7.591898991036315e-7
+        },
+        "pixelsOnly": {
+          "coverage": 0.9094693028095734,
+          "accepted": 874,
+          "mae": 0.14919502393838324,
+          "commonMAE": 0.14705086147223048
+        },
+        "dual": {
+          "coverage": 0.9042663891779397,
+          "accepted": 869,
+          "mae": 7.591898991036315e-7,
+          "commonMAE": 7.591898991036315e-7
+        }
+      },
+      "native": {
+        "mae": 0.26704537037037035,
+        "blueIoU": 0.9869758576874206,
+        "renderer": "@resvg/resvg-wasm 2.6.2"
+      },
+      "redraw": {
+        "mae": 0.316062962962963,
+        "blueIoU": 0.9486221391872957,
+        "renderer": "@resvg/resvg-wasm 2.6.2"
+      }
+    },
+    {
+      "page": 3,
+      "points": 13,
+      "values": {
+        "total": 961,
+        "common": 878,
+        "visualRedraw": {
+          "coverage": 1,
+          "accepted": 961,
+          "mae": 0.03929985171696186,
+          "commonMAE": 0.041572710706150956
+        },
+        "pathOnly": {
+          "coverage": 1,
+          "accepted": 961,
+          "mae": 8.51532523918015e-7,
+          "commonMAE": 8.629015544199375e-7
+        },
+        "pixelsOnly": {
+          "coverage": 0.9157127991675338,
+          "accepted": 880,
+          "mae": 0.1571149446841648,
+          "commonMAE": 0.15624500048816856
+        },
+        "dual": {
+          "coverage": 0.9136316337148803,
+          "accepted": 878,
+          "mae": 8.629015544199375e-7,
+          "commonMAE": 8.629015544199375e-7
+        }
+      },
+      "native": {
+        "mae": 0.2661921296296296,
+        "blueIoU": 0.9830144823887002,
+        "renderer": "@resvg/resvg-wasm 2.6.2"
+      },
+      "redraw": {
+        "mae": 0.3223523148148148,
+        "blueIoU": 0.9347977684797768,
+        "renderer": "@resvg/resvg-wasm 2.6.2"
+      }
+    },
+    {
+      "page": 4,
+      "points": 25,
+      "values": {
+        "total": 961,
+        "common": 956,
+        "visualRedraw": {
+          "coverage": 1,
+          "accepted": 961,
+          "mae": 0.024853147762747586,
+          "commonMAE": 0.02487422594142303
+        },
+        "pathOnly": {
+          "coverage": 1,
+          "accepted": 961,
+          "mae": 0.0000010739545394434477,
+          "commonMAE": 0.000001071824588447362
+        },
+        "pixelsOnly": {
+          "coverage": 0.9968782518210197,
+          "accepted": 958,
+          "mae": 0.11521372480764919,
+          "commonMAE": 0.1143471099451524
+        },
+        "dual": {
+          "coverage": 0.9947970863683663,
+          "accepted": 956,
+          "mae": 0.000001071824588447362,
+          "commonMAE": 0.000001071824588447362
+        }
+      },
+      "native": {
+        "mae": 0.2659152777777778,
+        "blueIoU": 0.9856905848195769,
+        "renderer": "@resvg/resvg-wasm 2.6.2"
+      },
+      "redraw": {
+        "mae": 0.29765046296296294,
+        "blueIoU": 0.9546105090983439,
+        "renderer": "@resvg/resvg-wasm 2.6.2"
+      }
+    },
+    {
+      "page": 5,
+      "points": 25,
+      "values": {
+        "total": 961,
+        "common": 486,
+        "visualRedraw": {
+          "coverage": 1,
+          "accepted": 961,
+          "mae": 0.034676597294485294,
+          "commonMAE": 0.037171913580247046
+        },
+        "pathOnly": {
+          "coverage": 1,
+          "accepted": 961,
+          "mae": 0.000001068540766364176,
+          "commonMAE": 9.815708994763343e-7
+        },
+        "pixelsOnly": {
+          "coverage": 0.5161290322580645,
+          "accepted": 496,
+          "mae": 0.16551662486382118,
+          "commonMAE": 0.15408538041636066
+        },
+        "dual": {
+          "coverage": 0.5057232049947971,
+          "accepted": 486,
+          "mae": 9.815708994763343e-7,
+          "commonMAE": 9.815708994763343e-7
+        }
+      },
+      "native": {
+        "mae": 0.2819259259259259,
+        "blueIoU": 0.9807185854025583,
+        "renderer": "@resvg/resvg-wasm 2.6.2"
+      },
+      "redraw": {
+        "mae": 0.3241347222222222,
+        "blueIoU": 0.960193903234828,
+        "renderer": "@resvg/resvg-wasm 2.6.2"
+      }
+    },
+    {
+      "page": 6,
+      "points": 25,
+      "values": {
+        "total": 961,
+        "common": 717,
+        "visualRedraw": {
+          "coverage": 1,
+          "accepted": 961,
+          "mae": 0.03605200312174773,
+          "commonMAE": 0.038864857043235085
+        },
+        "pathOnly": {
+          "coverage": 1,
+          "accepted": 961,
+          "mae": 9.360849492645838e-7,
+          "commonMAE": 9.937085268634397e-7
+        },
+        "pixelsOnly": {
+          "coverage": 0.7918834547346514,
+          "accepted": 761,
+          "mae": 0.18368219871405483,
+          "commonMAE": 0.16728072547353381
+        },
+        "dual": {
+          "coverage": 0.7460978147762747,
+          "accepted": 717,
+          "mae": 9.937085268634397e-7,
+          "commonMAE": 9.937085268634397e-7
+        }
+      },
+      "native": {
+        "mae": 0.2772134259259259,
+        "blueIoU": 0.9796446640781269,
+        "renderer": "@resvg/resvg-wasm 2.6.2"
+      },
+      "redraw": {
+        "mae": 0.3237300925925926,
+        "blueIoU": 0.9515848136537791,
+        "renderer": "@resvg/resvg-wasm 2.6.2"
+      }
+    }
+  ]
+}
