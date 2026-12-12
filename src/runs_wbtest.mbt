@@ -32,3 +32,21 @@ test "weighted centers and masking an in-plot legend" {
 test "transparent black is white on paper" {
   assert_eq(pixels(Bytes::make(4, 0), 1, 0xffffff).distance(0, 0), 0)
 }
+
+///|
+test "global continuity, gaps and manual pins" {
+  let c = settings()
+  let data = image(11, 11, fn(x, y) {
+    if (y == 7 && x != 5) || (y == 1 && x < 4) {
+      c.color
+    } else {
+      0xffffff
+    }
+  })
+  let pixels = pixels(data, 11, c.color)
+  let picks = pixels.track(c, 60)
+  assert_true(picks[0] is Some({ y: 7.0, multiple: true, .. }))
+  assert_true(picks[5] is None)
+  c.anchors.push({ x: 5, y: 8, })
+  assert_true(pixels.track(c, 60)[5] is Some({ y: 8.0, width: 0, .. }))
+}
