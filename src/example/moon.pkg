@@ -1,0 +1,6 @@
+import {
+  "kaigeliang/plotweave",
+  "kaigeliang/plotweave/ink",
+}
+
+pkgtype(kind: "executable")
