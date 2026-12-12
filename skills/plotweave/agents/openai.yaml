@@ -1,0 +1,4 @@
+interface:
+  display_name: "PlotWeave"
+  short_description: "Extract PDF figures as SVG and audit curve visibility"
+  default_prompt: "Use $plotweave to extract this PDF’s figures and check which curve samples have visible support."
