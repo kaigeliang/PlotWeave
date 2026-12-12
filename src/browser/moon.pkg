@@ -15,6 +15,7 @@ options(
         "vectorize",
         "metrics",
         "suggest",
+        "basic",
       ],
       "format": "cjs",
     },

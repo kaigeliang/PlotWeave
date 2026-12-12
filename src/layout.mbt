@@ -66,7 +66,7 @@ fn Mark::clip(self : Mark, w : Double, h : Double, pad : Double) -> Mark {
 ///|
 /// Greedy merging with a restart when union expands. A fixed cap keeps
 /// pathological pages from spending unbounded time in the merge pass.
-pub fn locate(
+pub fn locate_basic(
   marks : Array[Mark],
   w : Double,
   h : Double,

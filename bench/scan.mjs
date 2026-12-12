@@ -8,7 +8,7 @@ import {pdfTools} from '../web/pdf.mjs';
 import core from '../dist/engine.cjs';
 const [root,split,out,original]=process.argv.slice(2);
 if(!['dev','test'].includes(split))throw Error('usage: node bench/scan.mjs DIR dev|test OUT.json [BASELINE.cjs]');
-const baseline=original?(await import(original)).default:core;
+const baseline=original?(await import(original)).default:{detect:core.basic};
 const data=JSON.parse(read(join(root,'annotations.json')));
 const pdf=pdfTools(m,core), results={};
 mkdirSync(join(root,'cache'),{recursive:true});

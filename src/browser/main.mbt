@@ -71,3 +71,14 @@ pub fn suggest(lines : String, ticks : String, w : Int, h : Int) -> String {
     _ => "null"
   }
 }
+
+///|
+pub fn basic(input : String, w : Double, h : Double) -> String {
+  let raw = @json.parse(input) catch { _ => return error("invalid layout") }
+  let marks : Array[@plotweave.Mark] = @json.from_json(raw) catch {
+    _ => return error("invalid layout marks")
+  }
+  @plotweave.locate_basic(marks, w, h).to_json().stringify() catch {
+    @plotweave.Invalid(message) => error(message)
+  }
+}
