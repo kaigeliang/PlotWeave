@@ -1,0 +1,134 @@
+// PDF adapter. All layout merging and signal processing live in MoonBit.
+export function pdfTools(m, core) {
+  const unit=[0,0,1,1];
+  const xy=([a,b,c,d,e,f],x,y)=>[a*x+c*y+e,b*x+d*y+f];
+  const bounds=(im,ctm)=>m.Rect.transform(unit,ctm);
+  function mark(rect,kind=0) {
+    const [l,t,r,b]=rect;
+    return {l,t,r,b,kind};
+  }
+  function rgb(cs,channels) {
+    const v=channels.map(x=>Math.min(255,Math.max(0,Math.round(255*x))));
+    if (v.length===1) return v[0]*65793;
+    if (v.length===3 && cs.getType()==='RGB') return v[0]*65536+v[1]*256+v[2];
+    return null;
+  }
+  function inspect(page) {
+    const [x0,y0,x1,y1]=page.getBounds(), w=x1-x0,h=y1-y0;
+    if (!(w>1 && h>1 && w<=100000 && h<=100000)) throw Error('页面尺寸超限');
+    const shift=[1,0,0,1,-x0,-y0];
+    const marks=[],paths=[],captions=[],lines=[];
+    let remaining=350000, serial=0;
+    const add=(box,kind)=>{if(marks.length<100001)marks.push(mark(box,kind))};
+    const device=new m.Device({
+      fillPath(p,odd,t,cs,col,alpha) {
+        if(alpha>0 && rgb(cs,col)!==0xffffff) add(p.getBounds(null,t),0);
+      },
+      strokePath(p,stroke,t,cs,col,alpha) {
+        const id=++serial, box=p.getBounds(null,t), color=rgb(cs,col);
+        const [l,top,r,b]=box;
+        if(alpha<=0 || color===0xffffff)return;
+        add([l-.35,top-.35,r+.35,b+.35],0);
+        if(color===null || r-l<12 || (b-top<.2 && color===0) || remaining<=0 || paths.length>=1500)return;
+        const segs=[];
+        let last,first,overflow=false;
+        const push=arr=>{if(remaining-- >0 && segs.length<100000)segs.push(arr);else overflow=true};
+        p.walk({
+          moveTo(x,y){last=first=xy(t,x,y)},
+          lineTo(x,y){const pt=xy(t,x,y);if(last)push([...last,...pt]);last=pt},
+          curveTo(a,b,c,d,x,y){const pt=xy(t,x,y);if(last)push([...last,...xy(t,a,b),...xy(t,c,d),...pt]);last=pt},
+          closePath(){if(first&&last)push([...last,...first]);last=first}
+        });
+        if(!overflow && segs.length)paths.push({id,box,color,segs,dashed:!!stroke.getDashes()?.length});
+      },
+      fillImage(im,t){add(bounds(im,t),1)},
+      fillImageMask(im,t){add(bounds(im,t),1)},
+      fillShade(sh,t){add(m.Rect.transform(sh.getBounds(),t),1)}
+    });
+    try {page.runPageContents(device,shift);device.close()} finally {device.destroy()}
+    const text=page.toStructuredText('preserve-images');
+    try {
+      for(const block of JSON.parse(text.asJSON()).blocks)for(const line of block.lines||[]) {
+        const {x,y,w:width,h:height}=line.bbox;
+        const title=(line.text||'').trim();
+        const caption=/^(fig(?:ure)?\.?|table|图|表)\s*[\d一二三四五六七八九十]/i.test(title);
+        const rect=[x-x0,y-y0,x+width-x0,y+height-y0];
+        add(rect,caption?3:2);
+        if(caption)captions.push({...mark(rect,3),title});
+        lines.push({...mark(rect,2),title});
+      }
+    } finally {text.destroy()}
+    const found=JSON.parse(core.detect(JSON.stringify(marks),w,h));
+    const regions=Array.isArray(found)?found:[];
+    for(const region of regions) {
+      const candidate=captions.filter(c=>c.l<region.r && c.l>=region.l-38 && c.t>=region.b-6 && c.t<=region.b+44)
+        .sort((a,b)=>a.t-b.t)[0];
+      if(candidate)region.title=candidate.title.slice(0,110);
+    }
+    return {w,h,x0,y0,regions,paths,lines,notice:found.error||((remaining<=0||paths.length===1500)?'路径数量超限，仅列出部分可选曲线':'')};
+  }
+
+  function render(page,meta,rect,scale) {
+    const {l,t,r,b}=rect;
+    const w=Math.ceil((r-l)*scale),h=Math.ceil((b-t)*scale);
+    if(w<1||h<1||w*h>12000000||w>8192||h>8192)throw Error('渲染尺寸超限');
+    const pix=new m.Pixmap(m.ColorSpace.DeviceRGB,[0,0,w,h],false);
+    const dev=new m.DrawDevice(m.Matrix.identity,pix);
+    try {
+      pix.clear(255);
+      page.runPageContents(dev,[scale,0,0,scale,-(meta.x0+l)*scale,-(meta.y0+t)*scale]);
+      dev.close();
+      const src=pix.getPixels(),data=new Uint8ClampedArray(w*h*4);
+      for(let i=0,j=0;i<data.length;i+=4,j+=3) {
+        data[i]=src[j];data[i+1]=src[j+1];data[i+2]=src[j+2];data[i+3]=255;
+      }
+      return {data,w,h,scale};
+    } finally {dev.destroy();pix.destroy()}
+  }
+
+  // A viewBox alone does not remove off-page objects. Filter painting
+  // operations before they enter the SVG writer, forwarding the clip stack.
+  function exportSVG(page,meta,rect) {
+    const {l,t,r,b}=rect, w=r-l,h=b-t;
+    const out=new m.Buffer(),writer=new m.DocumentWriter(out,'svg','text=path');
+    const sink=writer.beginPage([0,0,w,h]);
+    const stats={images:0,paths:0,texts:0,shades:0,skipped:0,partialImages:0,partialText:0};
+    const callbacks={};
+    for(const name of ['clipPath','clipStrokePath','clipText','clipStrokeText','clipImageMask','popClip',
+        'beginMask','endMask','beginGroup','endGroup','beginTile','endTile','beginLayer','endLayer']) {
+      callbacks[name]=(...args)=>sink[name](...args);
+    }
+    function keep([x,y,u,v],kind,pad=0) {
+      if(x>w+pad||y>h+pad||u< -pad||v< -pad){stats.skipped++;return false}
+      if(x< -1||y< -1||u>w+1||v>h+1){
+        if(kind==='images')stats.partialImages++;
+        if(kind==='texts')stats.partialText++;
+      }
+      stats[kind]++;
+      return true;
+    }
+    for(const name of ['fillPath','strokePath','fillText','strokeText','fillImage','fillImageMask','fillShade']){
+      callbacks[name]=(...args)=>{
+        const [obj,second,third]=args;
+        const stroke=name.startsWith('stroke')?second:null;
+        let ok;
+        if(name.includes('Image'))ok=keep(bounds(obj,second),'images');
+        else if(name==='fillShade')ok=keep(m.Rect.transform(obj.getBounds(),second),'shades');
+        else if(name.includes('Text'))ok=keep(obj.getBounds(stroke,stroke?third:second),'texts');
+        else ok=keep(obj.getBounds(stroke,third),'paths',0.25);
+        if(ok)sink[name](...args);
+      };
+    }
+    const device=new m.Device(callbacks);
+    try {
+      page.runPageContents(device,[1,0,0,1,-l-meta.x0,-t-meta.y0]);
+      device.close();
+      writer.endPage();
+      writer.close();
+      const svg=out.asString();
+      if(!svg.includes('<svg') || !svg.includes('</svg>'))throw Error('没有生成完整的 SVG');
+      return {svg,stats};
+    } finally {device.destroy();sink.destroy();writer.destroy();out.destroy()}
+  }
+  return {inspect,render,exportSVG};
+}
