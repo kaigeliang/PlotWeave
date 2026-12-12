@@ -80,7 +80,7 @@ fn Mask::compact(self : Mask) -> String {
 }
 
 ///|
-fn rgb(data : Bytes, i : Int) -> (Int, Int, Int) {
+fn rgb(data : Bytes, i : Int32) -> (Int32, Int32, Int32) {
   let alpha = data[i * 4 + 3].to_int()
   let white = 255 * (255 - alpha) + 127
   (
@@ -91,21 +91,24 @@ fn rgb(data : Bytes, i : Int) -> (Int, Int, Int) {
 }
 
 ///|
-fn distance(a : (Int, Int, Int), b : (Int, Int, Int)) -> Int {
+fn distance(a : (Int32, Int32, Int32), b : (Int32, Int32, Int32)) -> Int32 {
   let (r, g, b1) = a
   let (u, v, b2) = b
   (r - u) * (r - u) + (g - v) * (g - v) + (b1 - b2) * (b1 - b2)
 }
 
 ///|
-fn bin(r : Int, g : Int, b : Int) -> Int {
+fn bin(r : Int32, g : Int32, b : Int32) -> Int32 {
   (r >> 3) * 1024 + (g >> 3) * 32 + (b >> 3)
 }
 
 ///|
 /// Deterministic frequency-weighted farthest-first seeding on a 15-bit
 /// histogram, then six Lloyd updates. Re-use assignments for all pixels.
-fn palette(data : Bytes, n : Int) -> (Array[(Int, Int, Int)], FixedArray[Int]) {
+fn palette(
+  data : Bytes,
+  n : Int32,
+) -> (Array[(Int32, Int32, Int32)], FixedArray[Int32]) {
   let count = FixedArray::make(32768, 0)
   let sr = FixedArray::make(32768, 0)
   let sg = FixedArray::make(32768, 0)
@@ -181,10 +184,10 @@ fn palette(data : Bytes, n : Int) -> (Array[(Int, Int, Int)], FixedArray[Int]) {
 /// No raster payload is embedded. Approximation is always explicit.
 pub fn trace(
   data : Bytes,
-  w : Int,
-  h : Int,
-  colors : Int,
-  level : Int,
+  w : Int32,
+  h : Int32,
+  colors : Int32,
+  level : Int32,
   smooth : Bool,
 ) -> String raise PaperError {
   let m = Mask::new(w, h)

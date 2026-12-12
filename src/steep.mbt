@@ -5,7 +5,7 @@
 /// visible columns on either side of X independently at all three tolerances.
 /// Reject gaps, multiple runs, implausible perpendicular widths and bends.
 fn aligned_steep(
-  i : Int,
+  i : Int32,
   paths : FixedArray[Crossings?],
   low : FixedArray[Pick?],
   mid : FixedArray[Pick?],

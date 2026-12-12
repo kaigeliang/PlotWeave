@@ -1,22 +1,22 @@
 ///|
 priv struct Run {
   y : Double
-  width : Int
+  width : Int32
   penalty : Double
 }
 
 ///|
 priv struct Pixels {
   data : Bytes
-  stride : Int
-  red : Int
-  green : Int
-  blue : Int
+  stride : Int32
+  red : Int32
+  green : Int32
+  blue : Int32
 }
 
 ///|
 /// Composite straight alpha onto white, then measure squared RGB distance.
-fn Pixels::distance(self : Pixels, x : Int, y : Int) -> Int {
+fn Pixels::distance(self : Pixels, x : Int32, y : Int32) -> Int32 {
   let i = (y * self.stride + x) * 4
   let a = self.data[i + 3].to_int()
   let white = 255 * (255 - a) + 127
@@ -27,7 +27,7 @@ fn Pixels::distance(self : Pixels, x : Int, y : Int) -> Int {
 }
 
 ///|
-fn pixels(rgba : Bytes, w : Int, rgb : Int) -> Pixels {
+fn pixels(rgba : Bytes, w : Int32, rgb : Int32) -> Pixels {
   {
     data: rgba,
     stride: w,
@@ -43,8 +43,8 @@ fn pixels(rgba : Bytes, w : Int, rgb : Int) -> Pixels {
 fn Pixels::column(
   self : Pixels,
   cfg : Settings,
-  x : Int,
-  tolerance : Int,
+  x : Int32,
+  tolerance : Int32,
 ) -> Array[Run] {
   let runs = []
   let limit = tolerance * tolerance

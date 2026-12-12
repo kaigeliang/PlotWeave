@@ -1,8 +1,9 @@
 ///|
 /// Raw evidence is kept even when the chosen export value is withheld.
 /// Optional numbers are omitted in JSON and empty in CSV.
+#derive(ToJson)
 pub(all) struct Sample {
-  column : Int
+  column : Int32
   x : Double
   value : Double?
   visible : Double?
@@ -13,19 +14,20 @@ pub(all) struct Sample {
   spread_px : Double?
   aligned_visible : Double?
   status : String
-} derive(ToJson)
+}
 
 ///|
 pub extend Sample with ToJson::{to_json}
 
 ///|
+#derive(ToJson)
 pub(all) struct Audit {
   samples : Array[Sample]
-  accepted : Int
-  review : Int
-  missing : Int
+  accepted : Int32
+  review : Int32
+  missing : Int32
   mode : String
-} derive(ToJson)
+}
 
 ///|
 pub extend Audit with ToJson::{to_json}
@@ -49,7 +51,7 @@ fn reason(
   path : Crossings?,
   pick : Pick?,
   delta : Double?,
-  manual : Int?,
+  manual : Int32?,
   masked : Bool,
 ) -> String {
   if manual is Some(_) {
@@ -86,10 +88,10 @@ fn reason(
 /// geometry is accepted. A manual note never changes the two source tracks.
 pub fn audit(
   rgba : Bytes,
-  w : Int,
-  h : Int,
+  w : Int32,
+  h : Int32,
   cfg : Settings,
-  segments? : Array[Array[Double]] = [],
+  segments~ : Array[Array[Double]] = [],
 ) -> Audit raise Invalid {
   cfg.validate(w, h)
   guard rgba.length() == w * h * 4 else {
@@ -102,7 +104,7 @@ pub fn audit(
   let mid = data.track(cfg, cfg.tolerance)
   let low = data.track(cfg, cfg.tolerance * 3 / 4)
   let high = data.track(cfg, cfg.tolerance * 5 / 4)
-  let manual : Map[Int, Int] = Map([])
+  let manual : Map[Int32, Int32] = Map([])
   for p in cfg.anchors {
     manual[p.x] = p.y
   }

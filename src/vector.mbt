@@ -10,11 +10,11 @@ priv struct Crossings {
 priv struct Grid {
   frame : Frame
   cols : FixedArray[Crossings?]
-  mut fuel : Int
+  mut fuel : Int32
 }
 
 ///|
-fn Grid::record(self : Grid, x : Int, y : Double) -> Unit {
+fn Grid::record(self : Grid, x : Int32, y : Double) -> Unit {
   let f = self.frame
   if x < f.left ||
     x > f.right ||
@@ -92,7 +92,7 @@ fn Grid::curve(
   y2 : Double,
   x3 : Double,
   y3 : Double,
-  depth : Int,
+  depth : Int32,
 ) -> Unit raise Invalid {
   self.fuel -= 1
   guard self.fuel >= 0 else { raise Invalid("curve subdivision limit reached") }

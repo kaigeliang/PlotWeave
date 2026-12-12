@@ -63,8 +63,8 @@ fn fit(ticks : Array[Tick]) -> (Double, Double, Bool)? {
 pub fn infer(
   lines : Array[Array[Double]],
   labels : Array[Array[Double]],
-  w : Int,
-  h : Int,
+  w : Int32,
+  h : Int32,
 ) -> Frame? {
   let mut left = w.to_double()
   let mut right = 0.0

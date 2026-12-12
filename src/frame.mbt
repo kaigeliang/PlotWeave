@@ -1,18 +1,19 @@
 ///|
 /// Inclusive plot rectangle in image pixels. x0 sits on the left and y0
 /// at the bottom. Reversed axes are legal.
+#derive(ToJson, FromJson)
 pub(all) struct Frame {
-  left : Int
-  top : Int
-  right : Int
-  bottom : Int
+  left : Int32
+  top : Int32
+  right : Int32
+  bottom : Int32
   x0 : Double
   x1 : Double
   y0 : Double
   y1 : Double
   log_x : Bool
   log_y : Bool
-} derive(ToJson, FromJson)
+}
 
 ///|
 pub extend Frame with ToJson::{to_json}
@@ -22,10 +23,11 @@ pub extend Frame with @json.FromJson::{from_json}
 
 ///|
 /// A user measurement in pixel space. Unique per column.
+#derive(ToJson, FromJson)
 pub(all) struct Anchor {
-  x : Int
-  y : Int
-} derive(ToJson, FromJson)
+  x : Int32
+  y : Int32
+}
 
 ///|
 pub extend Anchor with ToJson::{to_json}
@@ -35,12 +37,13 @@ pub extend Anchor with @json.FromJson::{from_json}
 
 ///|
 /// Inclusive exclusion for in-plot legends, labels or known artifacts.
+#derive(ToJson, FromJson)
 pub(all) struct Box {
-  left : Int
-  top : Int
-  right : Int
-  bottom : Int
-} derive(ToJson, FromJson)
+  left : Int32
+  top : Int32
+  right : Int32
+  bottom : Int32
+}
 
 ///|
 pub extend Box with ToJson::{to_json}
@@ -50,13 +53,14 @@ pub extend Box with @json.FromJson::{from_json}
 
 ///|
 /// The target color is 0xRRGGBB; tolerance is Euclidean RGB distance.
+#derive(ToJson, FromJson)
 pub(all) struct Settings {
   frame : Frame
-  color : Int
-  tolerance : Int
+  color : Int32
+  tolerance : Int32
   anchors : Array[Anchor]
   masks : Array[Box]
-} derive(ToJson, FromJson)
+}
 
 ///|
 pub extend Settings with ToJson::{to_json}
@@ -80,8 +84,8 @@ fn valid_axis(a : Double, b : Double, log : Bool) -> Bool {
 ///|
 pub fn Settings::validate(
   self : Settings,
-  w : Int,
-  h : Int,
+  w : Int32,
+  h : Int32,
 ) -> Unit raise Invalid {
   guard w >= 2 && h >= 2 && w <= 8192 && h <= 8192 && w * h <= 12000000 else {
     raise Invalid("image outside limits: 2..8192 per side, 12 MP maximum")

@@ -1,18 +1,18 @@
 ///|
 /// Labels start at one. Background is zero. Index zero of sizes is unused.
 pub struct Regions {
-  priv labels : FixedArray[Int]
-  priv sizes : Array[Int]
-  priv width : Int
+  priv labels : FixedArray[Int32]
+  priv sizes : Array[Int32]
+  priv width : Int32
 }
 
 ///|
-pub fn Regions::count(self : Regions) -> Int {
+pub fn Regions::count(self : Regions) -> Int32 {
   self.sizes.length() - 1
 }
 
 ///|
-pub fn Regions::size(self : Regions, id : Int) -> Int {
+pub fn Regions::size(self : Regions, id : Int32) -> Int32 {
   if id > 0 && id < self.sizes.length() {
     self.sizes[id]
   } else {
@@ -21,7 +21,7 @@ pub fn Regions::size(self : Regions, id : Int) -> Int {
 }
 
 ///|
-pub fn Regions::at(self : Regions, x : Int, y : Int) -> Int {
+pub fn Regions::at(self : Regions, x : Int32, y : Int32) -> Int32 {
   if x < 0 || x >= self.width || y < 0 || y >= self.labels.length() / self.width {
     0
   } else {
@@ -30,7 +30,7 @@ pub fn Regions::at(self : Regions, x : Int, y : Int) -> Int {
 }
 
 ///|
-fn Mask::neighbor(self : Mask, i : Int, d : Int) -> Int {
+fn Mask::neighbor(self : Mask, i : Int32, d : Int32) -> Int32 {
   match d {
     0 => if i % self.width > 0 { i - 1 } else { -1 }
     1 => if i >= self.width { i - self.width } else { -1 }
@@ -72,7 +72,7 @@ pub fn Mask::regions(self : Mask) -> Regions {
 
 ///|
 /// Filter by retained area; never fill background holes implicitly.
-pub fn Mask::clean(self : Mask, minimum : Int) -> Mask {
+pub fn Mask::clean(self : Mask, minimum : Int32) -> Mask {
   let result = self.copy()
   if minimum > 1 {
     let parts = self.regions()
@@ -87,7 +87,7 @@ pub fn Mask::clean(self : Mask, minimum : Int) -> Mask {
 
 ///|
 /// Simulate loss of thin material with a diamond structuring element.
-pub fn Mask::erode(self : Mask, radius : Int) -> Mask raise PaperError {
+pub fn Mask::erode(self : Mask, radius : Int32) -> Mask raise PaperError {
   guard radius >= 0 && radius <= 64 else { raise BadOption }
   let out = self.copy()
   if radius == 0 {

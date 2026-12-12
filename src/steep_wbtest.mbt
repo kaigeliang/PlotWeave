@@ -7,7 +7,7 @@ test "diagonal band matches both half-columns only for centered high slopes" {
     let segments = [
       [0.0, (50 - 5 * slope).to_double(), 10.0, (50 + 5 * slope).to_double()],
     ]
-    fn paint(skip : Int, shift : Int, extra : Bool) -> Bytes {
+    fn paint(skip : Int32, shift : Int32, extra : Bool) -> Bytes {
       image(11, 100, fn(x, y) {
         let center = 50 + (x - 5) * slope + slope / 2 + shift
         if (x != skip && y >= center - 8 && y < center + 8) || (extra && y == 1) {

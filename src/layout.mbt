@@ -1,13 +1,14 @@
 ///|
 /// PDF points, exclusive right/bottom. Kind 0 graphic, 1 image, 2 text,
 /// 3 figure caption, 4 table caption. Detection uses geometry only, without sending text anywhere.
+#derive(ToJson, FromJson)
 pub(all) struct Mark {
   l : Double
   t : Double
   r : Double
   b : Double
-  kind : Int
-} derive(ToJson, FromJson)
+  kind : Int32
+}
 
 ///|
 pub extend Mark with ToJson::{to_json}

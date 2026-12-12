@@ -2,13 +2,13 @@
 package "kaigeliang/plotweave/ink"
 
 // Values
-pub fn otsu(Bytes) -> Int
+pub fn otsu(Bytes) -> Int32
 
-pub fn threshold(Bytes, Int, Int, Int, invert? : Bool) -> Mask raise PaperError
+pub fn threshold(Bytes, Int32, Int32, Int32, invert? : Bool) -> Mask raise PaperError
 
-pub fn trace(Bytes, Int, Int, Int, Int, Bool) -> String raise PaperError
+pub fn trace(Bytes, Int32, Int32, Int32, Int32, Bool) -> String raise PaperError
 
-pub fn trace_fitted(Bytes, Int, Int, Int, Int, Bool, Int) -> String raise PaperError
+pub fn trace_fitted(Bytes, Int32, Int32, Int32, Int32, Bool, Int32) -> String raise PaperError
 
 // Errors
 pub suberror PaperError {
@@ -19,33 +19,33 @@ pub suberror PaperError {
 
 // Types and methods
 pub struct Mask {
-  width : Int
-  height : Int
+  width : Int32
+  height : Int32
   // private fields
 }
-pub fn Mask::area(Self) -> Int
-pub fn Mask::clean(Self, Int) -> Self
+pub fn Mask::area(Self) -> Int32
+pub fn Mask::clean(Self, Int32) -> Self
 pub fn Mask::contours(Self) -> Array[Array[Point]]
 pub fn Mask::copy(Self) -> Self
-pub fn Mask::erode(Self, Int) -> Self raise PaperError
-pub fn Mask::get(Self, Int, Int) -> Bool
-pub fn Mask::new(Int, Int) -> Self raise PaperError
+pub fn Mask::erode(Self, Int32) -> Self raise PaperError
+pub fn Mask::get(Self, Int32, Int32) -> Bool
+pub fn Mask::new(Int32, Int32) -> Self raise PaperError
 pub fn Mask::path(Self) -> String
 pub fn Mask::regions(Self) -> Regions
-pub fn Mask::set(Self, Int, Int, Bool) -> Unit
+pub fn Mask::set(Self, Int32, Int32, Bool) -> Unit
 pub fn Mask::svg(Self) -> String
 
 pub(all) struct Point {
-  x : Int
-  y : Int
+  x : Int32
+  y : Int32
 }
 
 pub struct Regions {
   // private fields
 }
-pub fn Regions::at(Self, Int, Int) -> Int
-pub fn Regions::count(Self) -> Int
-pub fn Regions::size(Self, Int) -> Int
+pub fn Regions::at(Self, Int32, Int32) -> Int32
+pub fn Regions::count(Self) -> Int32
+pub fn Regions::size(Self, Int32) -> Int32
 
 // Type aliases
 

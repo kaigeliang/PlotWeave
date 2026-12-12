@@ -2,7 +2,13 @@
 /// Reduce an image by integrating its area over the new grid. Use integer
 /// boundaries in units of 1/dw and 1/dh, so even subpixel lines contribute.
 /// White-compositing before pooling avoids a halo around transparent art.
-fn area_reduce(data : Bytes, w : Int, h : Int, dw : Int, dh : Int) -> Bytes {
+fn area_reduce(
+  data : Bytes,
+  w : Int32,
+  h : Int32,
+  dw : Int32,
+  dh : Int32,
+) -> Bytes {
   let out : FixedArray[Byte] = FixedArray::make(dw * dh * 4, 255)
   let total = (w * h).to_double()
   for y in 0..<dh {
@@ -43,12 +49,12 @@ fn area_reduce(data : Bytes, w : Int, h : Int, dw : Int, dh : Int) -> Bytes {
 /// the grid used for tracing in the SVG viewBox. Keep raw audit pixels intact.
 pub fn trace_fitted(
   data : Bytes,
-  w : Int,
-  h : Int,
-  colors : Int,
-  level : Int,
+  w : Int32,
+  h : Int32,
+  colors : Int32,
+  level : Int32,
   smooth : Bool,
-  max_side : Int,
+  max_side : Int32,
 ) -> String raise PaperError {
   guard w > 0 &&
     h > 0 &&

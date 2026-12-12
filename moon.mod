@@ -2,12 +2,14 @@ name = "kaigeliang/plotweave"
 
 version = "0.1.0"
 
+readme = "README.mbt.md"
+
+repository = "https://github.com/kaigeliang/PlotWeave"
+
 license = "MIT"
 
-description = "Audit-friendly recovery of XY traces from raster charts"
+description = "Trace XY curves, compare visible pixels with vector geometry, locate figures and trace diagrams as SVG"
 
-keywords = [ "chart", "digitization", "scientific", "data" ]
-
-readme = "README.md"
+keywords = [ "chart", "svg", "digitization", "pdf", "data" ]
 
 source = "src"

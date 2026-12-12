@@ -1,0 +1,8 @@
+# The public registry package contains the standalone MIT library and examples.
+/*
+!/moon.mod
+!/LICENSE
+!/README.mbt.md
+!/src/
+!/src/**
+/src/browser/

@@ -1,5 +1,5 @@
 ///|
-fn bitmap(w : Int, h : Int, bits : Int) -> Mask raise PaperError {
+fn bitmap(w : Int32, h : Int32, bits : Int32) -> Mask raise PaperError {
   let m = Mask::new(w, h)
   for i in 0..<(w * h) {
     m.cells[i] = (bits & (1 << i)) != 0

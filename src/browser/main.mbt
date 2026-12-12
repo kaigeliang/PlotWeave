@@ -1,13 +1,14 @@
 ///|
 fn error(message : String) -> String {
-  Json::object({ "error": message.to_json() }).stringify()
+  Json::object({ "error": ToJson::to_json(message) }).stringify()
 }
 
 ///|
+#export_name("inspect_trace")
 pub fn inspect_trace(
   rgba : Bytes,
-  w : Int,
-  h : Int,
+  w : Int32,
+  h : Int32,
   input : String,
   path : String,
 ) -> String {
@@ -19,30 +20,35 @@ pub fn inspect_trace(
   try {
     let cfg = @plotweave.parse_settings(input)
     let result = @plotweave.audit(rgba, w, h, cfg, segments~)
-    Json::object({ "report": result.to_json(), "csv": result.csv().to_json() }).stringify()
+    Json::object({
+      "report": result.to_json(),
+      "csv": ToJson::to_json(result.csv()),
+    }).stringify()
   } catch {
     @plotweave.Invalid(message) => error(message)
   }
 }
 
 ///|
+#export_name("detect")
 pub fn detect(input : String, w : Double, h : Double) -> String {
   let raw = @json.parse(input) catch { _ => return error("invalid layout") }
   let marks : Array[@plotweave.Mark] = @json.from_json(raw) catch {
     _ => return error("invalid layout marks")
   }
-  @plotweave.locate(marks, w, h).to_json().stringify() catch {
+  ToJson::to_json(@plotweave.locate(marks, w, h)).stringify() catch {
     @plotweave.Invalid(message) => error(message)
   }
 }
 
 ///|
+#export_name("vectorize")
 pub fn vectorize(
   data : Bytes,
-  w : Int,
-  h : Int,
-  colors : Int,
-  level : Int,
+  w : Int32,
+  h : Int32,
+  colors : Int32,
+  level : Int32,
   smooth : Bool,
 ) -> String {
   @ink.trace_fitted(
@@ -64,6 +70,7 @@ pub fn vectorize(
 }
 
 ///|
+#export_name("metrics")
 pub fn metrics(a : Bytes, b : Bytes) -> String {
   @plotweave.compare_pixels(a, b).stringify() catch {
     @plotweave.Invalid(message) => error(message)
@@ -71,7 +78,8 @@ pub fn metrics(a : Bytes, b : Bytes) -> String {
 }
 
 ///|
-pub fn suggest(lines : String, ticks : String, w : Int, h : Int) -> String {
+#export_name("suggest")
+pub fn suggest(lines : String, ticks : String, w : Int32, h : Int32) -> String {
   try {
     let a : Array[Array[Double]] = @json.from_json(@json.parse(lines))
     let b : Array[Array[Double]] = @json.from_json(@json.parse(ticks))
@@ -85,17 +93,19 @@ pub fn suggest(lines : String, ticks : String, w : Int, h : Int) -> String {
 }
 
 ///|
+#export_name("basic")
 pub fn basic(input : String, w : Double, h : Double) -> String {
   let raw = @json.parse(input) catch { _ => return error("invalid layout") }
   let marks : Array[@plotweave.Mark] = @json.from_json(raw) catch {
     _ => return error("invalid layout marks")
   }
-  @plotweave.locate_basic(marks, w, h).to_json().stringify() catch {
+  ToJson::to_json(@plotweave.locate_basic(marks, w, h)).stringify() catch {
     @plotweave.Invalid(message) => error(message)
   }
 }
 
 ///|
+#export_name("heatmap")
 pub fn heatmap(a : Bytes, b : Bytes) -> Bytes {
   @plotweave.difference_map(a, b) catch {
     _ => b""

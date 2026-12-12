@@ -1,15 +1,15 @@
 ///|
 priv struct Layer {
-  index : Int
+  index : Int32
   runs : Array[Run]
   cost : Array[Double]
-  from_idx : Array[Int]
+  from_idx : Array[Int32]
 }
 
 ///|
 priv struct Pick {
   y : Double
-  width : Int
+  width : Int32
   multiple : Bool
 }
 
@@ -19,7 +19,7 @@ priv struct Pick {
 fn Pixels::track(
   self : Pixels,
   cfg : Settings,
-  tolerance : Int,
+  tolerance : Int32,
 ) -> FixedArray[Pick?] {
   let f = cfg.frame
   let layers : Array[Layer] = []

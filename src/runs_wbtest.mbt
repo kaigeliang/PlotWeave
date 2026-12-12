@@ -1,5 +1,5 @@
 ///|
-fn image(w : Int, h : Int, f : (Int, Int) -> Int) -> Bytes {
+fn image(w : Int32, h : Int32, f : (Int32, Int32) -> Int32) -> Bytes {
   Bytes::makei(w * h * 4, fn(i) {
     if i % 4 == 3 {
       return b'\xff'

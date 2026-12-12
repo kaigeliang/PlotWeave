@@ -47,12 +47,12 @@ pub fn compare_pixels(a : Bytes, b : Bytes) -> Json raise Invalid {
   }
   let n = a.length() / 4
   Json::object({
-    "mae": (total / (3 * n).to_double()).to_json(),
-    "pixels": n.to_json(),
-    "changed": changed.to_json(),
-    "ink": ink.to_json(),
-    "inputInk": before.to_json(),
-    "outputInk": after.to_json(),
+    "mae": ToJson::to_json(total / (3 * n).to_double()),
+    "pixels": ToJson::to_json(n),
+    "changed": ToJson::to_json(changed),
+    "ink": ToJson::to_json(ink),
+    "inputInk": ToJson::to_json(before),
+    "outputInk": ToJson::to_json(after),
   })
 }
 
