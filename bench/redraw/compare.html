@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:">
+<title>PlotWeave · 保留路径和按截图重画</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f5;color:#162f37;font:16px/1.5 system-ui,sans-serif}main{margin:0 auto;max-width:1090px;padding:30px 24px 80px}header,nav,.row,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header b{font-size:21px;letter-spacing:-.8px;color:#036e61}small,p{color:#506973}h1,h2,p{margin:.5rem 0}h1{font-size:clamp(25px,4vw,37px);letter-spacing:-1px;line-height:1.3;margin-top:24px}h2{font-size:24px;margin-top:30px}nav{margin:21px 0 13px}button,select{color:inherit;font:inherit;font-size:15px;border:1px solid #cbdcd7;border-radius:8px;background:white;min-height:39px;padding:6px 13px;cursor:pointer}button[aria-pressed=true]{background:#007366;border-color:#007366;color:white}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #167cca}figure{margin:0;background:white;border-radius:10px;overflow:hidden}#stage{position:relative;aspect-ratio:2;touch-action:pan-y;cursor:ew-resize;overflow:hidden}img{display:block;width:100%;height:auto}#stage img{position:absolute;inset:0;user-select:none;-webkit-user-drag:none;pointer-events:none}#separator{height:100%;width:2px;position:absolute;background:#14aa97;top:0}#separator:after{content:"↔";position:absolute;width:32px;height:32px;line-height:30px;color:white;background:#03796b;text-align:center;border:1px solid white;border-radius:50%;left:-16px;top:45%}.legend{font-size:14px;padding:13px 18px 0;font-weight:650}figcaption{padding:0 18px 14px}input[type=range]{accent-color:#08776a;width:100%;margin:0;min-height:32px}.metric{font-variant-numeric:tabular-nums;font-weight:650}.note{font-size:14px}.controls{gap:5px}#position{display:block;font-size:13px;color:#4c6069;text-align:center}#summary,.note{margin-top:14px}#summary{background:#e1efeb;border-radius:8px;padding:13px 17px}#example{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.7fr);gap:26px;align-items:center;background:white;margin-top:16px;padding:18px;border-radius:10px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:left;font-weight:450;padding:10px 5px;border-bottom:1px solid #e1e9e6}td:last-child,th:last-child{text-align:right}tr:last-child td{font-weight:680;color:#006952}#withheld{font-size:15px}
+@media(max-width:720px){main{padding:18px 13px 50px}#example{grid-template-columns:1fr;gap:6px}body{font-size:15px}button,select{font-size:14px;padding:5px 9px;min-height:44px}.legend,figcaption{padding-left:10px;padding-right:10px}.metric{font-size:13px}.row{gap:5px}.note{font-size:13px}h2{font-size:21px}}
+#stage.boost img{filter:url(#enhance)}#gain{font-size:14px;margin-top:6px;text-align:center;color:#435864}#gain input{accent-color:#08776a}
+</style></head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+<filter id="enhance" color-interpolation-filters="sRGB">
+<feComponentTransfer>
+<feFuncR type="linear" slope="6" intercept="-0.3333333333"/>
+<feFuncG type="linear" slope="6" intercept="-0.7058823529"/>
+<feFuncB type="linear" slope="6" intercept="-1.0784313725"/>
+</feComponentTransfer>
+</filter>
+</svg>
+<main>
+<header><b>PlotWeave</b><small>离线实验 · 6 张合成图和 2 个遮挡案例</small></header>
+<h1>保留 PDF 路径，和看截图重画差在哪儿？</h1>
+<p>拖动分界线对照同一张图。切换到差异图，亮处表示输出与原图的像素差异较大。</p>
+<nav aria-label="对照设置">
+<label>样本 <select id="sample" aria-label="选择样本"></select></label>
+<div class="controls" id="pair"><button data-mode="pair" aria-pressed="true">两种输出</button><button data-mode="native">原图与路径</button><button data-mode="guess">原图与重画</button><button data-mode="diff">差异图</button></div>
+</nav>
+<figure>
+<div class="row legend"><span id="leftName"></span><span id="rightName"></span></div>
+<div id="stage"><img id="base" alt=""><img id="over" alt=""><div id="separator"></div></div>
+<figcaption>
+<input id="split" aria-label="调整两图分界" type="range" min="0" max="100" value="50">
+<output id="position" for="split"></output>
+<div id="gain" hidden><label><input type="checkbox" id="enhanceDiff" checked> 差异颜色增强 6 倍，仅影响显示</label></div>
+<div class="row metric" id="metrics" aria-live="polite"><span id="mLeft"></span><span id="mRight"></span></div>
+</figcaption>
+</figure>
+<div id="summary"></div>
+<p class="note">本次开发助手仅看截图，已知横坐标和样式，估计了 114 个纵坐标。另一种方法直接读取原始 PDF。两种输出均使用相同的渲染器和蓝色判定。交并比越高越好，RGB 平均绝对差越低越好。这里只比较一次目测和一种图形家族，不能代表所有 Agent。</p>
+<h2>有路径，就能证明数据点可见吗？</h2>
+<div class="controls" id="which"><button data-case="0" aria-pressed="true">白色遮挡</button><button data-case="1">再加一条同色线</button></div>
+<div id="example">
+<div><img id="masked" alt="带白色遮挡的折线图"><p class="note">只统计 5.1 到 6.9 之间的 145 列。目标蓝线在这个区间被遮住。</p></div>
+<div><table><thead><tr><th>方法</th><th>仍输出的列数</th></tr></thead>
+<tbody><tr><td>只读路径</td><td id="pathOnly"></td></tr><tr><td>只看同色像素</td><td id="pixelsOnly"></td></tr><tr><td>共同核对</td><td id="dual"></td></tr></tbody></table><p id="withheld" aria-live="polite"></p></div>
+</div>
+<footer><p class="note">数据来自仓库 bench/results/redraw.json。输入、指标与局限详见 docs/WHY.md。所有图均为本项目合成数据。</p></footer>
+</main>
+<script>
+const {results,images}=/*BUNDLE*/;
+const el=id=>document.getElementById(id);
+const put=(id,v)=>el(id).textContent=v;
+const pct=n=>(n*100).toFixed(2)+'%';
+const sw=(key,id,active)=>document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[key]===active)));
+const stats=m=>'交并比 '+pct(m.blueIoU)+'  ·  绝对差 '+m.mae.toFixed(3);
+let mode='pair';
+for(const c of results.charts)el('sample').add(new Option('图 '+c.page+' · '+c.points+' 个节点',String(c.page)));
+function paint(){
+  const n=Number(el('sample').value), c=results.charts[n-1];
+  const original=mode==='native'||mode==='guess',diff=mode==='diff';
+  const left=original?'PDF 原图':'读取路径',right=mode==='native'?'读取路径':'目测重画';
+  sw('mode','pair',mode);
+  el('gain').hidden=!diff;
+  el('stage').classList.toggle('boost',diff&&el('enhanceDiff').checked);
+  const tail='-'+n+'-'+(diff?'diff':'render');
+  el('over').src=original?images['view-'+n]:images['native'+tail];
+  el('base').src=images[mode==='native'?'native'+tail:'guess'+tail];
+  put('leftName',left+(diff?'的差异':''));put('rightName',right+(diff?'的差异':''));
+  el('over').alt='左侧图 '+n+' '+el('leftName').textContent;
+  el('base').alt='右侧图 '+n+' '+el('rightName').textContent;
+  put('mLeft',original?'比较参考图':stats(c.native));
+  put('mRight',stats(mode==='native'?c.native:c.redraw));slide()
+}
+function slide(){
+  const x=Number(el('split').value);
+  el('over').style.clipPath='inset(0 '+(100-x)+'% 0 0)';
+  el('separator').style.left=x+'%';
+  put('position','左侧 '+x+'%   /   右侧 '+(100-x)+'%')
+}
+function choose(which){
+  const r=results.occlusions[which];el('masked').src=images['view-'+r.page];
+  el('masked').alt=which?'白色遮挡上方另有一条干扰蓝线':'目标蓝线被白块覆盖';
+  sw('case','which',String(which));for(const k of ['pathOnly','pixelsOnly','dual'])put(k,r[k]+' / '+r.columns);
+  put('withheld',which?'页面仍有蓝色像素，但它们偏离了目标路径。两路冲突，因此不填值。':'文件里还保存着被遮住的路径，原图上已经看不到对应的线。')
+}
+el('sample').onchange=paint;el('enhanceDiff').onchange=paint;
+document.querySelectorAll('button[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;paint()});
+document.querySelectorAll('button[data-case]').forEach(b=>b.onclick=()=>choose(+b.dataset.case));
+el('split').oninput=slide;
+const stage=el('stage');
+function drag(e){const b=stage.getBoundingClientRect();el('split').value=String(Math.round((e.clientX-b.left)/b.width*100));slide()}
+stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);drag(e)};
+stage.onpointermove=e=>{if(stage.hasPointerCapture(e.pointerId))drag(e)};
+put('summary','6 张图的蓝线平均交并比为 '+pct(results.native.meanBlueIoU)+'（保留路径）和 '+pct(results.redraw.meanBlueIoU)+'（目测重画）。');
+paint();choose(0);
+</script></body></html>
