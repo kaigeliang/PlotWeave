@@ -3,6 +3,7 @@ const target='dist/plotweave';
 for(const sub of ['scripts','agents','licenses'])mkdirSync(target+'/'+sub,{recursive:true});
 for(const f of ['SKILL.md','agents/openai.yaml'])cp('skills/plotweave/'+f,target+'/'+f);
 for(const f of ['AGPL-3.0.txt','MoonBit-core-LICENSE','MoonBit-core-NOTICE','fflate.txt'])cp('licenses/'+f,target+'/licenses/'+f);
+cp('NOTICE.md',target+'/NOTICE.md');
 cp('LICENSE',target+'/licenses/core-MIT.txt');
 const base=target+'/scripts/';
 cp('dist/engine.cjs',base+'engine.cjs');
