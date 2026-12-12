@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; img-src blob: data:; font-src data:; connect-src 'none'; worker-src blob:">
+<title>PlotWeave · 论文图表工作台</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><rect width="38" height="38" rx="11" fill="#08786a" stroke="none"/><path d="M7 15C17 0 21 30 31 12M7 25C17 10 21 40 31 22" stroke="white"/></svg>PlotWeave</div>
+  <span class="tagline">论文图表工作台</span><div class="grow"></div>
+  <span class="private"><i></i>本地处理</span>
+  <button id="guide">使用说明</button><button id="demo">示例 PDF</button>
+  <button id="open" class="primary">＋ 打开 PDF / 图片</button>
+  <input hidden type="file" id="file" accept=".pdf,image/png,image/jpeg,image/webp">
+</header>
+<main>
+  <aside id="library">
+    <div class="between"><strong id="name">TideLab.pdf</strong><small id="pages"></small></div>
+    <div class="sheet"><canvas id="page"></canvas></div>
+    <div class="between pager"><button id="prev" title="上一页">‹</button><label>第 <input id="jump" type="number" min="1" value="1"> 页</label><button id="next" title="下一页">›</button></div>
+    <div class="between"><h3 id="count">本页图形</h3><button id="crop" class="link">＋ 手动框选</button></div>
+    <div id="list"></div>
+    <button class="full" id="batch">整份 PDF 导出 SVG ↓</button>
+    <p class="sub" id="notice">点击图框选择，在页面上拖动可新建选区。</p>
+  </aside>
+  <section id="workspace">
+    <div class="between row"><div class="tabs"><button id="auditTab">曲线核对</button><button id="svgTab">SVG 转换</button></div><small id="res"></small></div>
+    <h1 id="title">正在加载本地引擎…</h1>
+    <div id="tools" class="toolbar"><button data-tool="look">查看</button><button data-tool="color">取色</button><button data-tool="frame">标定坐标</button><button data-tool="mask">排除图例</button><button data-tool="point">手动记点</button><div class="grow"></div><button id="undo">撤销</button></div>
+    <div class="stage" id="stage"><canvas id="chart" tabindex="0" aria-label="图形预览，可用方向键逐列定位"></canvas></div>
+    <div class="under"><span id="hint"></span><button class="link" id="reset">重置当前图</button></div>
+    <div id="inspection">
+      <div class="between"><h3>逐列核对</h3><div class="legend"><i></i>通过<i class="amber"></i>待核对<i class="muted"></i>缺失</div></div>
+      <div class="track"><canvas id="stripe" height="20" aria-label="点击查看任意列"></canvas></div>
+      <div id="numbers"></div>
+      <div class="between"><h3 id="issues">待核对区段</h3><button id="nextIssue" class="link">下一区段 →</button></div>
+      <div id="runs"></div>
+    </div>
+    <div id="compare" hidden>
+      <div class="between row"><h3>SVG 回渲检查</h3><div class="tabs"><button data-view="source">原图</button><button data-view="output">回渲</button><button data-view="diff">差异</button></div></div>
+      <div id="metrics"></div><p class="sub" id="diffNote"></p>
+    </div>
+  </section>
+  <aside id="settings">
+    <div id="traceControls">
+      <div class="between"><h2>证据来源</h2><span class="pill" id="mode"></span></div>
+      <label class="field">PDF 路径<select id="paths"></select></label>
+      <div class="between row"><label for="color">像素取色</label><div class="flex"><code id="hex"></code><input type="color" id="color"></div></div>
+      <div class="between"><label for="tolerance">取色容差</label><code id="tol"></code></div>
+      <input id="tolerance" type="range" min="4" max="180" step="1" value="65">
+      <div class="rule"></div>
+      <div class="between"><h2>坐标标定</h2><small id="cal"></small></div>
+      <div class="axes">
+        <span></span><small>左 / 下</small><small>右 / 上</small><small>对数</small>
+        <b>X</b><input type="number" id="x0" aria-label="X 左端" step="any"><input type="number" id="x1" aria-label="X 右端" step="any"><input type="checkbox" id="log_x" aria-label="X 对数">
+        <b>Y</b><input type="number" id="y0" aria-label="Y 下端" step="any"><input type="number" id="y1" aria-label="Y 上端" step="any"><input type="checkbox" id="log_y" aria-label="Y 对数">
+      </div>
+      <details><summary>标定框像素位置</summary><div class="bounds"><label>左<input type="number" id="left"></label><label>上<input type="number" id="top"></label><label>右<input type="number" id="right"></label><label>下<input type="number" id="bottom"></label></div></details>
+      <div class="rule"></div>
+      <div id="score"></div>
+      <p class="sub" id="meaning"></p>
+      <button id="csv" class="primary full">导出核对 CSV ↓</button>
+      <button id="bundle" class="full">下载复核包 ZIP</button>
+      <button id="restore" class="link full">从复核包恢复</button>
+      <input id="auditFile" type="file" hidden accept=".zip">
+    </div>
+    <div id="svgControls" hidden>
+      <h2>转换方式</h2>
+      <select id="method"><option value="native">保留 PDF 原始对象</option><option value="mono">黑白线稿描摹</option><option value="layers">彩色分层描摹</option></select>
+      <p id="methodNote" class="sub"></p>
+      <div id="traceOpts" hidden>
+        <label id="palette">色层上限<select id="colors"><option>4</option><option selected>8</option><option>12</option><option>16</option></select></label>
+        <label id="monoLevel">灰度阈值 <code id="levelText"></code><input id="level" type="range" min="-1" max="254" value="-1"></label>
+        <label class="check"><input id="smooth" type="checkbox" checked>简化轮廓</label>
+      </div>
+      <div class="rule"></div>
+      <h2>输出结构</h2><div id="structure"></div>
+      <p id="svgNote" class="sub"></p>
+      <button id="saveSvg" class="primary full">下载 SVG ↓</button>
+      <button id="savePng" class="full">下载原图 PNG</button>
+      <button id="saveCheck" class="full">下载回渲报告 ZIP</button>
+      <div class="rule"></div>
+      <details open><summary>调整截取区域 · PDF 点</summary><div class="bounds" id="trim"><label>左<input id="cl" type="number"></label><label>上<input id="ct" type="number"></label><label>右<input id="cr" type="number"></label><label>下<input id="cb" type="number"></label></div><button id="applyCrop" class="full">应用新选区</button></details>
+    </div>
+  </aside>
+</main>
+<footer><span>PlotWeave 0.1 · MoonBit + MuPDF</span><span>拖入文件即可打开 · 无需上传</span></footer>
+<dialog id="help"><h2>开始使用</h2>
+<p>打开 PDF 或图片。选择左侧自动识别的图形，或直接在页面预览上拖框。按页切换，可批量导出自动识别的区域。</p>
+<h3>曲线核对</h3>
+<p>选一条 PDF 描边路径，或用取色工具点击线条。拖框标出坐标区，核实四个端点和对数选项。使用排除框屏蔽同色图例。手动记点只作记录，原始读数保留。</p>
+<p>支持单值 XY 曲线。路径只代表绘图几何，虚线、裁剪、重叠、白色遮挡都会产生差异。取色稳定不等于数据正确。依靠三组 RGB 容差检查敏感性，没有统计置信含义。</p>
+<p>默认 CSV 的 value 只包含通过筛选的值，其余留空。复核包保存图像、路径、参数和结果，恢复后可离线重算。它不包含整篇 PDF。</p>
+<h3>SVG 转换</h3>
+<p>优先保留 PDF 原始对象，文字转轮廓。扫描图可选黑白或彩色描摹。差异图的亮区表示像素变化。跨选框的图元可能携带框外信息，敏感材料请使用 PNG 或描摹，不能用裁剪脱敏。</p>
+<p>点击图形可锁定位置，再次点击解除。也可使用左右键移动。仅处理有权使用的文档，注意原图引用与授权。</p>
+<p class="sub">桌面浏览器离线版 · 应用 AGPL-3.0-or-later · MoonBit 核心 MIT。许可和构建说明见交付包。</p><button class="primary full" id="closeHelp">开始</button></dialog>
+<div id="toast" role="status" hidden></div><div id="busy" hidden>正在处理…</div>
+<script>/*ZIP*/</script>
+<script type="module">/*APP*/</script>
+</body>
+</html>

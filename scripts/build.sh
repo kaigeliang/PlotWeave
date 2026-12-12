@@ -4,3 +4,4 @@ cd "$(dirname "$0")/.."
 moon build --target js --release
 mkdir -p dist
 cp _build/js/release/build/browser/browser.js dist/engine.cjs
+node scripts/bundle.mjs
