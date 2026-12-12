@@ -21,11 +21,12 @@ const core=require('../dist/engine.cjs');
       for(const [n,p] of Object.entries(rec.pages)) {
         if(!p.after.length)continue;
         const source=doc.loadPage(+n-1);
-        const [x0,y0]=source.getBounds();
+        const [x0,y0,x1,y1]=source.getBounds();
         for(const [i,rect] of p.after.entries()){
           const evidence={id,page:+n,index:i};
           try {
-            const [l,t,r,b]=rect,region={l,t,r,b};
+            const region=pdf.align({l:rect[0],t:rect[1],r:rect[2],b:rect[3]},x1-x0,y1-y0);
+            const {l,t,r,b}=region;
             const {svg,stats}=pdf.exportSVG(source,{x0,y0},region);
             const v=pdf.render(source,{x0,y0},region,Math.min(2,1400/Math.max(r-l,b-t)));
             const diff=await page.evaluate(async({svg,w,h,ref})=>{

@@ -19,6 +19,11 @@ export function pdfTools(m, core) {
       try {return fn(...args)} finally {for(const arg of args)arg?.destroy?.()}
     }])));
   }
+  // Only the display and export surface is snapped outwards. Detector
+  // scoring and user-requested crops stay in their original coordinates.
+  function align(rect,w,h){
+    return {...rect,l:Math.floor(rect.l),t:Math.floor(rect.t),r:Math.min(w,Math.ceil(rect.r)),b:Math.min(h,Math.ceil(rect.b))}
+  }
   function inspect(page) {
     const [x0,y0,x1,y1]=page.getBounds(), w=x1-x0,h=y1-y0;
     if (!(w>1 && h>1 && w<=100000 && h<=100000)) throw Error('页面尺寸超限');
@@ -93,7 +98,7 @@ export function pdfTools(m, core) {
       }
     } finally {text.destroy()}
     const found=JSON.parse(core.detect(JSON.stringify(marks),w,h));
-    const regions=Array.isArray(found)?found:[];
+    const regions=Array.isArray(found)?found.map(r=>align(r,w,h)):[];
     for(const region of regions) {
       const candidate=captions.filter(c=>c.l<region.r && c.l>=region.l-38 && ((c.t>=region.b-6 && c.t<=region.b+44)||(/^(table|表)/i.test(c.title)&&c.b>=region.t-45&&c.b<=region.t+7)))
         .sort((a,b)=>a.t-b.t)[0];
@@ -197,5 +202,5 @@ export function pdfTools(m, core) {
       .map(p=>({...p,segs:p.segs.map(shift)}));
     return {frame,paths}
   }
-  return {inspect,render,exportSVG,selection};
+  return {inspect,render,exportSVG,selection,align};
 }
