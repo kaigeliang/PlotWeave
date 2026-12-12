@@ -32,3 +32,13 @@ test "image y increases downward; log and reversed axes" {
   let parsed = parse_settings(cfg.to_json().stringify())
   parsed.validate(11, 11)
 }
+
+///|
+test "three ticks distinguish log from linear and two are insufficient" {
+  let ticks : Array[Tick] = [{ pos: 0, value: 1, }, { pos: 1, value: 100, }]
+  assert_true(fit(ticks) is None)
+  ticks.push({ pos: 0.5, value: 10, })
+  assert_true(fit(ticks) is Some((1.0, 100.0, true)))
+  ticks.push({ pos: 0.3, value: 9, })
+  assert_true(fit(ticks) is None)
+}

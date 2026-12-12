@@ -9,7 +9,13 @@ supported_targets = "+js"
 options(
   link: {
     "js": {
-      "exports": [ "inspect_trace", "detect", "vectorize", "metrics" ],
+      "exports": [
+        "inspect_trace",
+        "detect",
+        "vectorize",
+        "metrics",
+        "suggest",
+      ],
       "format": "cjs",
     },
   },

@@ -17,7 +17,7 @@ export function pdfTools(m, core) {
     const [x0,y0,x1,y1]=page.getBounds(), w=x1-x0,h=y1-y0;
     if (!(w>1 && h>1 && w<=100000 && h<=100000)) throw Error('页面尺寸超限');
     const shift=[1,0,0,1,-x0,-y0];
-    const marks=[],paths=[],captions=[],lines=[];
+    const marks=[],paths=[],captions=[],lines=[],rules=[];
     let remaining=350000, serial=0;
     const add=(box,kind)=>{if(marks.length<100001)marks.push(mark(box,kind))};
     const device=new m.Device({
@@ -29,6 +29,7 @@ export function pdfTools(m, core) {
         const [l,top,r,b]=box;
         if(alpha<=0 || color===0xffffff)return;
         add([l-.35,top-.35,r+.35,b+.35],0);
+        if((r-l<.25 || b-top<.25) && rules.length<40000)rules.push(box);
         if(color===null || r-l<12 || (b-top<.2 && color===0) || remaining<=0 || paths.length>=1500)return;
         const segs=[];
         let last,first,overflow=false;
@@ -48,9 +49,21 @@ export function pdfTools(m, core) {
     try {page.runPageContents(device,shift);device.close()} finally {device.destroy()}
     const text=page.toStructuredText('preserve-images');
     try {
+      const labels=[];
+      let span=[];
+      text.walk({
+        beginLine(){span=[]},
+        onChar(ch,origin,font,size){span.push([ch,origin[1],size])},
+        endLine(){
+          let i=span.findIndex(([,y,s])=>s<span[0][2]*.89 && y<span[0][1]-.5);
+          const value=span.map(c=>c[0]).join('').trim().replaceAll('−','-');
+          labels.push(i===2 && /^10-?\d+$/.test(value)?String(10**Number(value.slice(2))):value);
+        }
+      });
+      let n=0;
       for(const block of JSON.parse(text.asJSON()).blocks)for(const line of block.lines||[]) {
         const {x,y,w:width,h:height}=line.bbox;
-        const title=(line.text||'').trim();
+        const title=labels[n++]||(line.text||'').trim();
         const caption=/^(fig(?:ure)?\.?|table|图|表)\s*[\d一二三四五六七八九十]/i.test(title);
         const rect=[x-x0,y-y0,x+width-x0,y+height-y0];
         add(rect,caption?3:2);
@@ -65,7 +78,8 @@ export function pdfTools(m, core) {
         .sort((a,b)=>a.t-b.t)[0];
       if(candidate)region.title=candidate.title.slice(0,110);
     }
-    return {w,h,x0,y0,regions,paths,lines,notice:found.error||((remaining<=0||paths.length===1500)?'路径数量超限，仅列出部分可选曲线':'')};
+    regions.sort((a,b)=>Math.abs(a.t-b.t)<14?a.l-b.l:a.t-b.t);
+    return {w,h,x0,y0,regions,paths,lines,rules,notice:found.error||((remaining<=0||paths.length===1500)?'路径数量超限，仅列出部分可选曲线':'')};
   }
 
   function render(page,meta,rect,scale) {
@@ -130,5 +144,18 @@ export function pdfTools(m, core) {
       return {svg,stats};
     } finally {device.destroy();sink.destroy();writer.destroy();out.destroy()}
   }
-  return {inspect,render,exportSVG};
+  function selection(meta,rect,view){
+    const {scale,w,h}=view;
+    const inside=([l,t,r,b])=>r>=rect.l && l<=rect.r && b>=rect.t && t<=rect.b;
+    const shift=arr=>arr.map((v,i)=>(v-(i%2?rect.t:rect.l))*scale);
+    const rules=meta.rules.filter(inside).map(shift);
+    const ticks=meta.lines.filter(v=>v.title && Number.isFinite(Number(v.title)) && inside([v.l,v.t,v.r,v.b]))
+      .map(v=>[...shift([v.l,v.t,v.r,v.b]),Number(v.title)]);
+    const frame=JSON.parse(core.suggest(JSON.stringify(rules),JSON.stringify(ticks),w,h));
+    const paths=meta.paths.filter(p=>inside(p.box) && (p.box[2]-p.box[0])>(rect.r-rect.l)*.18 && (p.segs.length>1 || p.box[3]-p.box[1]>.5))
+      .sort((a,b)=>b.segs.length-a.segs.length || b.id-a.id)
+      .map(p=>({...p,segs:p.segs.map(shift)}));
+    return {frame,paths}
+  }
+  return {inspect,render,exportSVG,selection};
 }

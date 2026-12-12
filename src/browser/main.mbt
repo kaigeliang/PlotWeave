@@ -57,3 +57,17 @@ pub fn metrics(a : Bytes, b : Bytes) -> String {
     @plotweave.Invalid(message) => error(message)
   }
 }
+
+///|
+pub fn suggest(lines : String, ticks : String, w : Int, h : Int) -> String {
+  try {
+    let a : Array[Array[Double]] = @json.from_json(@json.parse(lines))
+    let b : Array[Array[Double]] = @json.from_json(@json.parse(ticks))
+    match @plotweave.infer(a, b, w, h) {
+      Some(f) => f.to_json().stringify()
+      None => "null"
+    }
+  } catch {
+    _ => "null"
+  }
+}
