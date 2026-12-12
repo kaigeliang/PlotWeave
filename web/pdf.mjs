@@ -79,7 +79,7 @@ export function pdfTools(m, core) {
       if(candidate)region.title=candidate.title.slice(0,110);
     }
     regions.sort((a,b)=>Math.abs(a.t-b.t)<14?a.l-b.l:a.t-b.t);
-    return {w,h,x0,y0,regions,paths,lines,rules,notice:found.error||((remaining<=0||paths.length===1500)?'路径数量超限，仅列出部分可选曲线':'')};
+    return {w,h,x0,y0,regions,paths,lines,rules,marks,notice:found.error||((remaining<=0||paths.length===1500)?'路径数量超限，仅列出部分可选曲线':'')};
   }
 
   function render(page,meta,rect,scale) {
