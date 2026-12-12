@@ -8,6 +8,8 @@ pub fn threshold(Bytes, Int, Int, Int, invert? : Bool) -> Mask raise PaperError
 
 pub fn trace(Bytes, Int, Int, Int, Int, Bool) -> String raise PaperError
 
+pub fn trace_fitted(Bytes, Int, Int, Int, Int, Bool, Int) -> String raise PaperError
+
 // Errors
 pub suberror PaperError {
   BadSize

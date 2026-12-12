@@ -275,10 +275,7 @@ async function convert(){
   let svg,stats={};
   if(method==='native')({svg,stats}=pdf.exportSVG(page,meta,current));
   else {
-    const k=Math.min(1,(method==='mono'?1500:950)/Math.max(raw.width,raw.height));
-    const c=canvas(Math.max(1,Math.round(raw.width*k)),Math.max(1,Math.round(raw.height*k)));
-    ctx(c).drawImage(raw,0,0,c.width,c.height);
-    svg=core.vectorize(bytes(c),c.width,c.height,method==='mono'?1:Number($('colors').value),Number($('level').value),$('smooth').checked);
+    svg=core.vectorize(bytes(raw),raw.width,raw.height,method==='mono'?1:Number($('colors').value),Number($('level').value),$('smooth').checked);
     if(!svg.startsWith('<svg'))throw Error(JSON.parse(svg).error);
   }
   const info=describe(svg);

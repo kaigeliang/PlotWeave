@@ -39,7 +39,7 @@ fn pixels(rgba : Bytes, w : Int, rgb : Int) -> Pixels {
 
 ///|
 /// Enumerate all vertical connected runs, down-weighting anti-aliased pixels.
-/// Ignore masked rows; the manual layer is applied by the path solver.
+/// Ignore masked rows; manual observations are kept out of the solver.
 fn Pixels::column(
   self : Pixels,
   cfg : Settings,

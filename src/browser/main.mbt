@@ -45,7 +45,19 @@ pub fn vectorize(
   level : Int,
   smooth : Bool,
 ) -> String {
-  @ink.trace(data, w, h, colors, level, smooth) catch {
+  @ink.trace_fitted(
+    data,
+    w,
+    h,
+    colors,
+    level,
+    smooth,
+    if colors == 1 {
+      1500
+    } else {
+      950
+    },
+  ) catch {
     @ink.TooComplex => error("too many regions; lower the resolution")
     _ => error("invalid tracing options")
   }
