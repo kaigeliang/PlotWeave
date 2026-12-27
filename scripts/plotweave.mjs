@@ -32,7 +32,7 @@ const emit=(status,data={},code=0)=>{
   process.exitCode=code
 };
 const fail=(message,exit=2)=>{throw Object.assign(new Error(message),{exit})};
-const {decodeImage,pngBytes}=imageTools(m);
+const {decodeImage,pngBytes}=imageTools(m,core);
 function analyze(v,cfg,path,at){
   const args=[v.data,v.w,v.h,JSON.stringify(cfg),JSON.stringify(path?.segs||[])];
   const ans=JSON.parse(at===undefined?core.inspect_trace(...args):core.inspect_at(...args,at));
@@ -58,14 +58,13 @@ function sourceEvidence(file,d,v){
     if(d.page>(doc?.countPages()||1)||doc?.needsPassword())return info;
     page=doc?.loadPage(d.page-1);
     const api=pdfTools(m,core),meta=page?api.inspect(page):decodeImage(data);
-    if(r.l<0||r.t<0||r.r>meta.w||r.b>meta.h||r.r-r.l<2||r.b-r.t<2)return info;
+    if(!core.valid_crop(r.l,r.t,r.r,r.b,meta.w,meta.h))return info;
     const ref=page?api.render(page,meta,r,api.viewSize(r).scale):rasterCrop(meta,r);
     info.pixelsMatch=v.w===ref.w&&v.h===ref.h&&Buffer.from(v.data).equals(Buffer.from(ref.data));
     if(d.path==null)info.pathMatch=null;
     else if(page){
       const candidate=api.selection(meta,r,ref).paths.find(p=>p.id===d.path.id);
-      info.pathMatch=!!candidate&&candidate.color===d.path.color&&candidate.dashed===d.path.dashed&&
-        JSON.stringify(candidate.segs)===JSON.stringify(d.path.segs);
+      info.pathMatch=!!candidate&&core.same_geometry(JSON.stringify(d.path),JSON.stringify(candidate));
     }
     info.ok=info.pixelsMatch&&info.pathMatch!==false;
     return info
@@ -79,88 +78,41 @@ function verify(data,original,at) {
   if(d.version!==1)fail('unknown package version');
   const image=files['figure.png'],csv=files['samples.csv'];
   const filtered=files['accepted.svg'];
-  const hashes=sha(image)===d.imageHash&&sha(csv)===d.csvHash&&(!filtered&&!d.svgHash||!!filtered&&sha(filtered)===d.svgHash);
+  const {imageHash,csvHash,svgHash}=d;
+  const actual={imageHash:sha(image),csvHash:sha(csv),svgHash:filtered?sha(filtered):undefined};
+  const hashes=core.same_files(JSON.stringify({imageHash,csvHash,svgHash}),JSON.stringify(actual));
   const v=decodeImage(image);
   const {report,csv:rerun,curve,query}=analyze(v,d.settings,d.path,at);
-  const clean=d.report.samples.map(({edge,...s})=>s);
-  const replay=hashes&&(!filtered||Buffer.from(filtered).equals(Buffer.from(curve)))&&d.width===v.w&&d.height===v.h&&JSON.stringify(report)===JSON.stringify({...d.report,samples:clean})&&Buffer.from(csv).equals(Buffer.from(rerun));
+  const replay=hashes&&(!filtered||Buffer.from(filtered).equals(Buffer.from(curve)))&&d.width===v.w&&d.height===v.h&&
+    core.same_report(JSON.stringify(d.report),JSON.stringify(report))&&Buffer.from(csv).equals(Buffer.from(rerun));
   const source=original?sourceEvidence(original,d,v):undefined;
   const same=replay&&(!source||source.ok);
   const scope=source?'Source bytes, crop pixels and selected geometry. Calibration and authenticity still need review.':'Package replay only. Add --source to compare the local original.';
   return emit(same?'verified':'mismatch',{hashes,replay,source,query:same&&at!==undefined?query:undefined,accepted:report.accepted,total:report.samples.length,scope},same?0:1)
 }
-const selection=['page','figure','crop','panels'];
-const allowed={
-  inspect:['page','panels','crop'],
-  extract:[...selection,'out','format','colors','level','exact','check','max-mae','require-vector'],
-  audit:[...selection,'out','path','config','tolerance','color','pixels','at','require-complete'],
-  verify:['source','at']
-};
-function options(cmd,args) {
-  const opts=Object.create(null);
-  while(args.length){
-    const k=args.shift();
-    if(!k.startsWith('--')||!allowed[cmd].includes(k.slice(2))||k.slice(2) in opts)fail('unknown or duplicate option '+k);
-    const name=k.slice(2);
-    if(['panels','pixels','exact','require-complete','check','require-vector'].includes(name))opts[name]=true;
-    else{
-      if(!args.length||args[0].startsWith('--'))fail('missing value for '+k);
-      const value=args.shift();
-      if(['page','figure','path','level','colors','tolerance'].includes(name)){
-        const n=Number(value);
-        if(!Number.isSafeInteger(n)||(name!=='level'&&n<=0))fail('invalid '+k);
-        opts[name]=n;
-      }else if(name==='at'){
-        if(!value.trim()||!Number.isFinite(Number(value)))fail('expected a finite --at coordinate');
-        opts[name]=Number(value);
-      }else if(name==='max-mae'){
-        if(!value.trim()||!(Number(value)>=0&&Number(value)<=255))fail('invalid --max-mae');
-        opts[name]=Number(value);
-      }else {
-        if(!value.trim())fail('empty '+k);
-        opts[name]=value
-      }
-    }
-  }
-  if(opts.panels&&opts.crop)fail('--panels and --crop cannot be combined');
-  if(!!opts.figure&&!!opts.crop)fail('choose either --figure or --crop');
-  if((opts.figure||opts.crop)&&!opts.page)fail('please specify --page for this selection');
-  if(cmd==='audit'&&(!opts.page||(!opts.figure&&!opts.crop)))fail('select a page and one figure or crop');
-  if(opts.pixels&&opts.path)fail('choose --pixels or --path');
-  if(['extract','audit'].includes(cmd)&&!opts.out)fail('--out NEW_DIR required');
-  if(opts.out&&fs.existsSync(opts.out))fail('output exists; choose a new directory');
-  if(opts.format&&!['svg','png','layers','mono'].includes(opts.format))fail('invalid format');
-  if(opts.colors&&(opts.colors>16||opts.colors<2||opts.format!=='layers'))fail('--colors 2..16 requires layers');
-  if(opts.level!==undefined&&(opts.level< -1||opts.level>255||opts.format!=='mono'))fail('--level -1..255 requires mono');
-  if(opts.exact&&!['mono','layers'].includes(opts.format))fail('--exact applies only to tracing');
-  if(opts.color&&!/^[0-9a-f]{6}$/i.test(opts.color))fail('expected six hex digits');
-  if(opts['max-mae']!==undefined)opts.check=true;
-  if((opts.check||opts['require-vector'])&&opts.format==='png')fail('SVG checks do not apply to PNG output');
-  if(opts.tolerance&&(opts.tolerance<4||opts.tolerance>180))fail('expected --tolerance 4..180');
-  return opts
+function checked(json){
+  const value=JSON.parse(json);
+  if(value.error)fail(value.error,value.exit);
+  return value
 }
-function crop(str,w,h){
-  const fields=str.split(','),[l,t,r,b]=fields.map(Number);
-  if(fields.length!==4||fields.some(c=>!c.trim())||!(l>=0&&t>=0&&r<=w&&b<=h&&r-l>=2&&b-t>=2))fail('invalid crop');
-  return {l,t,r,b}
+function rasterWindow(v,r){
+  return checked(core.raster_window(r.l,r.t,r.r,r.b,v.w,v.h))
 }
 function rasterCrop(v,r){
-  const left=Math.floor(r.l),top=Math.floor(r.t),w=Math.ceil(r.r)-left,h=Math.ceil(r.b)-top;
-  const data=new Uint8Array(w*h*4);
-  for(let j=0;j<h;j++){
-    const i=((top+j)*v.w+left)*4;
-    data.set(v.data.subarray(i,i+w*4),j*w*4);
-  }
+  const {left,top,w,h}=rasterWindow(v,r);
+  const data=core.raster_crop(v.data,v.w,v.h,left,top,w,h);
+  if(!data.length)fail('invalid raster pixels');
   return {w,h,data,scale:1}
 }
 async function main(args){
   const cmd=args.shift();
   if(cmd==='--version')return emit('ok',{version:contract.version});
   if(['schema','--help','-h'].includes(cmd)||!cmd)return emit('ok',contract);
-  if(!Object.hasOwn(allowed,cmd))fail('unknown command; use plotweave schema');
+  if(!Object.hasOwn(contract.commands,cmd))fail('unknown command; use plotweave schema');
   const input=args.shift();
   if(!input)fail('missing input file');
-  const opts=options(cmd,args);
+  const opts=checked(core.options(cmd,JSON.stringify(args)));
+  if(opts.out&&fs.existsSync(opts.out))fail('output exists; choose a new directory');
   const data=localFile(input,cmd==='verify'?30000000:100000000);
   if(cmd==='verify')return verify(data,opts.source,opts.at);
   const pdf=data.subarray(0,1024).includes('%PDF-');
@@ -184,7 +136,7 @@ async function main(args){
       p=doc?.loadPage(n-1);
       const layout=p?tools.inspect(p):{w:raster.w,h:raster.h,regions:[{l:0,t:0,r:raster.w,b:raster.h,kind:1}]};
       if(layout.notice)report.notices.push({page:n,message:layout.notice});
-      const regions=opts.crop?[crop(opts.crop,layout.w,layout.h)]:opts.panels&&p?JSON.parse(core.basic(JSON.stringify(layout.marks),layout.w,layout.h)):layout.regions;
+      const regions=opts.crop?[checked(core.crop(opts.crop,layout.w,layout.h))]:opts.panels&&p?JSON.parse(core.basic(JSON.stringify(layout.marks),layout.w,layout.h)):layout.regions;
       if(regions.error)fail(regions.error);
       if(opts.figure>regions.length)fail('unknown figure; inspect first');
       if(!regions.length)report.emptyPages.push(n);
@@ -196,8 +148,9 @@ async function main(args){
         let cache;
         const view=()=>cache??=(p?tools.render(p,layout,r,v.scale):rasterCrop(raster,r));
         if(cmd==='inspect'){
-          const {w,h}=v||{w:Math.ceil(r.r)-Math.floor(r.l),h:Math.ceil(r.b)-Math.floor(r.t)};
-          Object.assign(item,{w,h,frame,pathCount:paths.length,paths:paths.slice(0,80).map(({id,color,segs,dashed})=>({id,color:color.toString(16).padStart(6,'0'),segments:segs.length,dashed}))});
+          const {w,h}=v||rasterWindow(raster,r);
+          const descriptors=paths.map(({id,color,segs,dashed})=>({id,color,segments:segs.length,dashed}));
+          Object.assign(item,{w,h,frame},checked(core.describe_paths(JSON.stringify(descriptors))));
         }else if(cmd==='extract'){
           const format=opts.format||(p?'svg':'layers');
           const file=name+(format==='png'?'.png':'.svg');
@@ -212,27 +165,15 @@ async function main(args){
               svg=core.vectorize(image.data,image.w,image.h,format==='mono'?1:opts.colors||8,opts.level??-1,!opts.exact);
               if(!svg.startsWith('<svg'))fail(JSON.parse(svg).error)
             }
-            Object.assign(item,{stats,images:(svg.match(/<image\b/g)||[]).length,paths:(svg.match(/<path\b/g)||[]).length});
-            item.flags=[];
-            if(item.images)item.flags.push('embedded_images');
-            if(stats?.partialImages||stats?.partialText)item.flags.push('cross_boundary_objects');
-            if(format!=='svg'){
-              item.flags.push('approximate_trace');
-              const size=svg.match(/viewBox="0 0 (\d+) (\d+)"/);
-              if(size)item.tracingGrid=[Number(size[1]),Number(size[2])];
-            }
+            Object.assign(item,{stats},checked(core.export_info(svg,format!=='svg',stats?.partialImages||0,stats?.partialText||0)));
             item.sha256=sha(svg);
             if(opts['require-vector']&&item.images)review=true;
             if(check)try{
               const raw=view(),{metrics,rendered,difference}=check(svg,raw,core);
               item.check=metrics;
-              if(metrics.fallbackReason)item.flags.push('alternate_renderer');
-              if(!metrics.inputInk||!metrics.outputInk){
-                item.flags.push('low_or_blank_ink');review=true;
-              }
-              if(metrics.mae>opts['max-mae']){
-                item.flags.push('mae_exceeded');review=true;
-              }
+              const policy=checked(core.render_policy(metrics.inputInk,metrics.outputInk,metrics.mae,opts['max-mae']??-1,!!metrics.fallbackReason));
+              item.flags.push(...policy.flags);
+              review||=policy.review;
               item.evidence=[name+'-reference.png',name+'-render.png',name+'-diff.png'];
               save(item.evidence[0],pngBytes(raw));
               save(item.evidence[1],rendered);
@@ -245,14 +186,11 @@ async function main(args){
           }
           Object.assign(item,{file,format})
         }else{
-          const path=opts.pixels?null:opts.path?paths.find(q=>q.id===opts.path):paths.length===1?paths[0]:null;
-          if(opts.path&&!path)fail('unknown path ID; use inspect');
-          if(paths.length>1&&!opts.path&&!opts.pixels)fail('multiple paths; select --path ID or --pixels');
-          if(!configuration&&!frame)fail('calibration unavailable; provide --config using inspect w/h',3);
-          const cfg=configuration||{frame,color:path?.color,tolerance:65,masks:[],anchors:[]};
-          if(opts.color)cfg.color=parseInt(opts.color,16);
-          if(opts.tolerance)cfg.tolerance=opts.tolerance;
-          if(cfg.color==null)fail('pixel-only audit needs --color RRGGBB or a configured color');
+          const plan=checked(core.audit_plan(JSON.stringify({
+            paths:paths.map(({id,color})=>({id,color})),pixels:!!opts.pixels,requested:opts.path||0,
+            frame,configuration,color:opts.color?parseInt(opts.color,16):undefined,tolerance:opts.tolerance
+          })));
+          const path=paths[plan.index]??null,cfg=plan.settings;
           const image=view(),result=analyze(image,cfg,path,opts.at),png=pngBytes(image);
           const content={version:1,source:basename(input),sourceHash:report.sourceHash,page:n,rect:r,width:image.w,height:image.h,settings:cfg,path,history:[],report:result.report,imageHash:sha(png),csvHash:sha(result.csv),svgHash:sha(result.curve)};
           const json=JSON.stringify(content);
@@ -260,16 +198,9 @@ async function main(args){
           if(archive.length>30000000||Buffer.byteLength(json)>40000000||png.length>40000000)fail('review package too large; choose a smaller crop');
           save('samples.csv',result.csv);save('audit.json',json);save('figure.png',png);
           save('accepted.svg',result.curve);save('review.zip',archive);
-          const {accepted,missing,mode,samples}=result.report;
-          const counts={};for(const s of samples)counts[s.status]=(counts[s.status]||0)+1;
-          item.reviewSpanCount=result.ranges.length;
-          item.longestReviewSpans=result.ranges.slice(0,12).map(r=>({
-            status:r.status,firstColumn:r.first_column,lastColumn:r.last_column,
-            firstX:r.first_x,lastX:r.last_x,count:r.count
-          }));
           if(opts.at!==undefined)item.query=result.query;
-          review=accepted!==samples.length||(item.query&&item.query.status!=='exact');
-          Object.assign(item,{mode,path:path?.id??null,accepted,total:samples.length,missing,counts,frame:cfg.frame,calibration:configuration?'provided':'inferred; check printed axes',files:['samples.csv','accepted.svg','audit.json','figure.png','review.zip']})
+          review=result.summary.review;
+          Object.assign(item,result.summary.manifest,{path:path?.id??null,frame:cfg.frame,calibration:configuration?'provided':'inferred; check printed axes',files:['samples.csv','accepted.svg','audit.json','figure.png','review.zip']})
         }
         report.items.push(item)
       }
@@ -283,8 +214,8 @@ async function main(args){
     save('manifest.json',JSON.stringify(report,null,2)+'\n');
     report.directory=resolve(opts.out)
   }
-  if(report.errors.length)return emit('partial',report,1);
-  if((review||(cmd==='extract'&&!report.items.length))&&(opts['require-complete']||opts['require-vector']||opts['max-mae']!==undefined))return emit('review_required',report,3);
-  emit(review?'review':report.items.length?'ok':'empty',report);
+  const strict=!!(opts['require-complete']||opts['require-vector']||opts['max-mae']!==undefined);
+  const [status,code]=checked(core.outcome(cmd==='extract',!report.items.length,review,strict,!!report.errors.length));
+  emit(status,report,code);
 }
 try{await main(process.argv.slice(2))}catch(e){emit('error',{message:e.message||String(e)},e.exit||2)}

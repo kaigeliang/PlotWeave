@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "kaigeliang/plotweave/ink"
 
 // Values
@@ -40,9 +40,7 @@ pub(all) struct Point {
   y : Int32
 }
 
-pub struct Regions {
-  // private fields
-}
+type Regions
 pub fn Regions::at(Self, Int32, Int32) -> Int32
 pub fn Regions::count(Self) -> Int32
 pub fn Regions::size(Self, Int32) -> Int32

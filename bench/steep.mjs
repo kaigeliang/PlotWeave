@@ -1,3 +1,4 @@
+import evaluation from '../dist/evaluation.cjs';
 import {readFileSync as read,writeFileSync as write} from 'node:fs';
 import assert from 'node:assert/strict';
 import m from '../dist/runtime.mjs';
@@ -16,25 +17,18 @@ for(const [i,test] of meta.entries()){
   const cfg=JSON.stringify({frame,color:line.color,tolerance:65,anchors:[],masks:[]});
   const {report}=JSON.parse(core.inspect_trace(v.data,v.w,v.h,cfg,JSON.stringify(line.segs)));
   const {knots,width,color,challenge}=test;
-  const r={page:i+1,knots,width,color,challenge,total:0,matched:0,steep:0,accepted:0,errorSum:0,max:0};
-  for(const s of report.samples){
-    if(challenge && (s.x<5.1||s.x>6.9))continue;
-    r.total++;
-    if(s.value===undefined)continue;
-    const t=s.x*(knots-1)/12,k=Math.min(knots-2,Math.floor(t));
-    const error=Math.abs(test.y[k]+(test.y[k+1]-test.y[k])*(t-k)-s.value);
-    r.errorSum+=error;r.max=Math.max(r.max,error);
-    r.accepted++;
-    if(s.status==='matched')r.matched++;
-    if(s.status==='matched_steep')r.steep++;
-  }
+  assert.equal(test.y.length,knots);
+  const score=JSON.parse(evaluation.slope_score(JSON.stringify(report.samples),JSON.stringify(test.y),!!challenge));
+  assert(!score.error,score.error);
+  const r={page:i+1,knots,width,color,challenge,...score};
   rows.push(r);page.destroy();
 }
 doc.destroy();
 const stats=[0,1,2].map(challenge=>{
-  const group=rows.filter(r=>r.challenge===challenge),sum=k=>group.reduce((a,r)=>a+r[k],0);
-  return {challenge,pages:group.length,columns:sum('total'),accepted:sum('accepted'),firstPass:sum('matched'),steep:sum('steep'),
-    coverage:sum('accepted')/sum('total'),mae:sum('accepted')?sum('errorSum')/sum('accepted'):null,max:Math.max(...group.map(r=>r.max))};
+  const group=rows.filter(r=>r.challenge===challenge);
+  const stats=JSON.parse(evaluation.slope_summary(JSON.stringify(group),challenge));
+  assert(!stats.error,stats.error);
+  return stats;
 });
 console.log(stats);
 write('dist/steep-results.json',JSON.stringify({seed:'ca4c29cf939959d7',stats,rows},null,2)+'\n');

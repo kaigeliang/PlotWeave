@@ -7,7 +7,7 @@ agent CLI and browser studio are in the [full repository](https://github.com/kai
 
 ## Try it
 
-With MoonBit 1.0 RC1 or newer, run these commands from a checkout.
+With MoonBit 1.0 RC3 or newer, run these commands from a checkout.
 
 ```sh
 moon run --target native src/example

@@ -1,3 +1,4 @@
+import core from '../../dist/engine.cjs';
 // Render the walkthrough from actual application screenshots and CLI output.
 import {readFileSync as read,writeFileSync as write,mkdirSync,copyFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
@@ -22,9 +23,9 @@ for(const key of ['figure','accepted'])assets[key]=url(read(dir+key+'.svg'),'svg
 session.trace[1].fields.svg.forEach((f,i)=>{
   assets['item'+i]=url(read('dist/meeting/figures/'+f.replace('.svg','-render.png')));
 });
-const api=pdfTools(m,{}),doc=m.Document.openDocument('examples/TideLab.pdf'),page=doc.loadPage(0);
+const api=pdfTools(m,core),doc=m.Document.openDocument('examples/TideLab.pdf'),page=doc.loadPage(0);
 const image=api.render(page,{x0:0,y0:0},{l:0,t:0,r:640,b:800},1.5);
-assets.page=url(Buffer.from(imageTools(m).pngBytes(image)));
+assets.page=url(Buffer.from(imageTools(m,core).pngBytes(image)));
 page.destroy();doc.destroy();
 const story=json('scripts/showcase/story.json');
 const geometry=json('dist/meeting/blue/audit.json').path.segs;

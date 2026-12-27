@@ -1,9 +1,9 @@
 ///|
 /// Labels start at one. Background is zero. Index zero of sizes is unused.
-pub struct Regions {
-  priv labels : FixedArray[Int32]
-  priv sizes : Array[Int32]
-  priv width : Int32
+struct Regions {
+  labels : FixedArray[Int32]
+  sizes : Array[Int32]
+  width : Int32
 }
 
 ///|

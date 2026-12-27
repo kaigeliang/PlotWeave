@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/toolchain.sh
+plotweave_check_compiler
 moon fmt --check
 for target in native js wasm wasm-gc; do
   echo "Testing $target"

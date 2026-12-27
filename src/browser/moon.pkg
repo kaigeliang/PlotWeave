@@ -2,6 +2,7 @@ import {
   "kaigeliang/plotweave",
   "kaigeliang/plotweave/ink",
   "moonbitlang/core/json",
+  "moonbitlang/core/math",
 }
 
 supported_targets = "+js"

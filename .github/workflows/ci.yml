@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install isolated MoonBit RC1 and locked Node tools
+      - name: Install isolated MoonBit RC3 and locked Node tools
         run: |
           bash scripts/bootstrap.sh
           npm ci --ignore-scripts --no-audit --no-fund

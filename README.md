@@ -56,7 +56,7 @@ plotweave verify blue/review.zip --source examples/TideLab.pdf --at 7.5
 
 ### 从源码构建
 
-GitHub 自动生成的 Source code 压缩包不含编译产物。以下命令会在独立缓存中安装固定版 MoonBit，保留系统工具链。应用构建需要 Node.js 22+。运行原生测试还需要 C 工具链。
+GitHub 自动生成的 Source code 压缩包不含编译产物。以下命令会在独立缓存中安装 MoonBit（固定为 `moonc 1.0.0-rc3+59b6157b9`），保留系统工具链。应用构建需要 Node.js 22+。运行原生测试还需要 C 工具链。
 
 ```sh
 git clone https://github.com/kaigeliang/PlotWeave.git
@@ -96,7 +96,7 @@ python3 scripts/check-package.py
 
 ## 项目结构与边界
 
-[MoonBit 核心](src/) 实现区域定位、刻度推断、矢量采样、像素跟踪、冲突判断、坐标查询和分色轮廓。MuPDF 负责解析 PDF、光栅化和原生 SVG 输出。浏览器和 CLI 调用同一套 MoonBit 代码。CLI 用独立的 resvg 检查导出结果。
+[MoonBit 核心](src/) 实现区域定位、刻度推断、矢量采样、像素跟踪、冲突判断、坐标查询和分色轮廓。MuPDF 负责解析 PDF、光栅化和原生 SVG 输出。浏览器和 CLI 共用 [MoonBit 应用层](src/browser/)，负责 PDF 坐标与刻度解析、候选路径排序、像素合成、选区裁剪、手动修正、导出判定与复核包比对。JavaScript 连接 MuPDF、浏览器和文件系统。[评测计算](src/browser/evaluation/) 单独编译，参考数据不进入应用。CLI 用独立的 resvg 检查导出结果。
 
 没有 OCR。扫描图需要手动标定。原生导出将文字转成字形轮廓，交叉裁剪边界的对象可能保留框外内容。**请勿用裁剪做脱敏。** 复核包含图像、参数和图形数据。使用者应确认素材授权，分享前检查内容。本地运行的工具不会上传文件，上层 Agent 的文件处理方式取决于它的配置。
 

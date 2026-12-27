@@ -1,17 +1,14 @@
 // PDF adapter. All layout merging and signal processing live in MoonBit.
 export function pdfTools(m, core) {
   const unit=[0,0,1,1];
-  const xy=([a,b,c,d,e,f],x,y)=>[a*x+c*y+e,b*x+d*y+f];
+  const xy=core.page_point;
   const bounds=(im,ctm)=>m.Rect.transform(unit,ctm);
   function mark(rect,kind=0) {
     const [l,t,r,b]=rect;
     return {l,t,r,b,kind};
   }
   function rgb(cs,channels) {
-    const v=channels.map(x=>Math.min(255,Math.max(0,Math.round(255*x))));
-    if (v.length===1) return v[0]*65793;
-    if (v.length===3 && cs.getType()==='RGB') return v[0]*65536+v[1]*256+v[2];
-    return null;
+    return core.device_color(channels,channels.length===3&&cs.getType()==='RGB');
   }
   // Callback wrappers hold retained WASM objects. None escape the callback.
   function deviceFor(callbacks) {
@@ -19,16 +16,7 @@ export function pdfTools(m, core) {
       try {return fn(...args)} finally {for(const arg of args)arg?.destroy?.()}
     }])));
   }
-  // Only the display and export surface is snapped outwards. Detector
-  // scoring and user-requested crops stay in their original coordinates.
-  function align(rect,w,h){
-    return {...rect,l:Math.floor(rect.l),t:Math.floor(rect.t),r:Math.min(w,Math.ceil(rect.r)),b:Math.min(h,Math.ceil(rect.b))}
-  }
-  function viewSize(r) {
-    const cap=Math.min(4,1540/Math.max(r.r-r.l,r.b-r.t));
-    const scale=cap>=2?Math.floor(cap):cap;
-    return {w:Math.ceil((r.r-r.l)*scale),h:Math.ceil((r.b-r.t)*scale),scale}
-  }
+  const viewSize=({l,t,r,b})=>JSON.parse(core.view_size(l,t,r,b));
   function inspect(page) {
     const [x0,y0,x1,y1]=page.getBounds(), w=x1-x0,h=y1-y0;
     if (!(w>1 && h>1 && w<=100000 && h<=100000)) throw Error('页面尺寸超限');
@@ -36,10 +24,7 @@ export function pdfTools(m, core) {
     const marks=[],paths=[],captions=[],lines=[],rules=[];
     let remaining=350000, serial=0;
     const clips=[[0,0,w,h]];
-    function clipped([l,t,r,b]){
-      const [x,y,u,v]=clips.at(-1);
-      return [Math.max(x,l),Math.max(y,t),Math.min(r,u),Math.min(b,v)];
-    }
+    const clipped=box=>core.intersect(clips.at(-1),box);
     const add=(rect,kind)=>{
       const box=kind<2?clipped(rect):rect;
       if(marks.length<100001&&box[0]<=box[2]&&box[1]<=box[3])marks.push(mark(box,kind))
@@ -58,10 +43,11 @@ export function pdfTools(m, core) {
       strokePath(p,stroke,t,cs,col,alpha) {
         const id=++serial, box=p.getBounds(null,t), color=rgb(cs,col);
         const [l,top,r,b]=box;
-        if(alpha<=0 || color===0xffffff)return;
+        const kind=core.stroke_kind(r-l,b-top,color,alpha);
+        if(!kind)return;
         add([l-.35,top-.35,r+.35,b+.35],0);
-        if((r-l<.25 || b-top<.25) && rules.length<40000)rules.push(box);
-        if(color===null || r-l<12 || (b-top<.2 && color===0) || remaining<=0 || paths.length>=1500)return;
+        if((kind&2)&&rules.length<40000)rules.push(box);
+        if(!(kind&4)||remaining<=0||paths.length>=1500)return;
         const segs=[];
         let last,first,overflow=false;
         const push=arr=>{if(remaining-- >0 && segs.length<100000)segs.push(arr);else overflow=true};
@@ -81,52 +67,41 @@ export function pdfTools(m, core) {
     const text=page.toStructuredText('preserve-images');
     try {
       const labels=[];
-      let span=[];
+      let chars,baselines,sizes;
       text.walk({
-        beginLine(){span=[]},
-        onChar(ch,origin,font,size){span.push([ch,origin[1],size]);font.destroy()},
-        endLine(){
-          let i=span.findIndex(([,y,s])=>s<span[0][2]*.89 && y<span[0][1]-.5);
-          const value=span.map(c=>c[0]).join('').trim().replaceAll('−','-');
-          labels.push(i===2 && /^10-?\d+$/.test(value)?String(10**Number(value.slice(2))):value);
-        }
+        beginLine(){chars=[];baselines=[];sizes=[]},
+        onChar(ch,origin,font,size){chars.push(ch);baselines.push(origin[1]);sizes.push(size);font.destroy()},
+        endLine(){labels.push(core.tick_text(chars.join(''),baselines,sizes))}
       });
       let n=0;
       for(const block of JSON.parse(text.asJSON()).blocks)for(const line of block.lines||[]) {
         const {x,y,w:width,h:height}=line.bbox;
         const title=labels[n++]||(line.text||'').trim();
-        const caption=/^(fig(?:ure)?\.?|table|图|表)\s*[\d一二三四五六七八九十]/i.test(title);
+        const kind=core.caption_kind(title);
         const rect=[x-x0,y-y0,x+width-x0,y+height-y0];
-        add(rect,caption?(/^(table|表)/i.test(title)?4:3):2);
-        if(caption)captions.push({...mark(rect,3),title});
+        add(rect,kind);
+        if(kind>2)captions.push({...mark(rect,kind),title:title.slice(0,110)});
         lines.push({...mark(rect,2),title});
       }
     } finally {text.destroy()}
-    const found=JSON.parse(core.detect(JSON.stringify(marks),w,h));
-    const regions=Array.isArray(found)?found.map(r=>align(r,w,h)):[];
-    for(const region of regions) {
-      const candidate=captions.filter(c=>c.l<region.r && c.l>=region.l-38 && ((c.t>=region.b-6 && c.t<=region.b+44)||(/^(table|表)/i.test(c.title)&&c.b>=region.t-45&&c.b<=region.t+7)))
-        .sort((a,b)=>a.t-b.t)[0];
-      if(candidate)region.title=candidate.title.slice(0,110);
-    }
-    regions.sort((a,b)=>Math.abs(a.t-b.t)<14?a.l-b.l:a.t-b.t);
+    const found=JSON.parse(core.regions(JSON.stringify(marks),JSON.stringify(captions),w,h));
+    const regions=Array.isArray(found)?found:[];
     return {w,h,x0,y0,regions,paths,lines,rules,marks,notice:found.error||((remaining<=0||paths.length===1500)?'路径数量超限，仅列出部分可选曲线':'')};
   }
 
   function render(page,meta,rect,scale) {
     const {l,t,r,b}=rect;
     const w=Math.ceil((r-l)*scale),h=Math.ceil((b-t)*scale);
-    if(w<1||h<1||w*h>12000000||w>8192||h>8192)throw Error('渲染尺寸超限');
+    if(!core.image_fits(w,h,false))throw Error('渲染尺寸超限');
     const pix=new m.Pixmap(m.ColorSpace.DeviceRGB,[0,0,w,h],false);
     const dev=new m.DrawDevice(m.Matrix.identity,pix);
     try {
       pix.clear(255);
       page.runPageContents(dev,[scale,0,0,scale,-(meta.x0+l)*scale,-(meta.y0+t)*scale]);
       dev.close();
-      const src=pix.getPixels(),data=new Uint8ClampedArray(w*h*4);
-      for(let i=0,j=0;i<data.length;i+=4,j+=3) {
-        data[i]=src[j];data[i+1]=src[j+1];data[i+2]=src[j+2];data[i+3]=255;
-      }
+      const rgba=core.opaque_rgba(pix.getPixels(),w,h,3);
+      if(!rgba.length)throw Error('无效的页面像素');
+      const data=new Uint8ClampedArray(rgba.buffer,rgba.byteOffset,rgba.length);
       return {data,w,h,scale};
     } finally {dev.destroy();pix.destroy()}
   }
@@ -143,9 +118,10 @@ export function pdfTools(m, core) {
         'beginMask','endMask','beginGroup','endGroup','beginTile','endTile','beginLayer','endLayer']) {
       callbacks[name]=(...args)=>sink[name](...args);
     }
-    function keep([x,y,u,v],kind,pad=0) {
-      if(x>w+pad||y>h+pad||u< -pad||v< -pad){stats.skipped++;return false}
-      if(x< -1||y< -1||u>w+1||v>h+1){
+    function keep([x,y,u,v],kind) {
+      const state=core.visibility(x,y,u,v,w,h,kind==='paths');
+      if(!state){stats.skipped++;return false}
+      if(state===2){
         if(kind==='images')stats.partialImages++;
         if(kind==='texts')stats.partialText++;
       }
@@ -160,7 +136,7 @@ export function pdfTools(m, core) {
         if(name.includes('Image'))ok=keep(bounds(obj,second),'images');
         else if(name==='fillShade')ok=keep(m.Rect.transform(obj.getBounds(),second),'shades');
         else if(name.includes('Text'))ok=keep(obj.getBounds(stroke,stroke?third:second),'texts');
-        else ok=keep(obj.getBounds(stroke,third),'paths',0.25);
+        else ok=keep(obj.getBounds(stroke,third),'paths');
         if(!ok)return;
         // A PDF ICC profile does not always travel inside its JPEG. For
         // bounded, unmasked images, convert samples to the preview RGB space.
@@ -196,16 +172,16 @@ export function pdfTools(m, core) {
   }
   function selection(meta,rect,view){
     const {scale,w,h}=view;
-    const inside=([l,t,r,b])=>r>=rect.l && l<=rect.r && b>=rect.t && t<=rect.b;
-    const shift=arr=>arr.map((v,i)=>(v-(i%2?rect.t:rect.l))*scale);
-    const rules=meta.rules.filter(inside).map(shift);
-    const ticks=meta.lines.filter(v=>v.title && Number.isFinite(Number(v.title)) && inside([v.l,v.t,v.r,v.b]))
-      .map(v=>[...shift([v.l,v.t,v.r,v.b]),Number(v.title)]);
-    const frame=JSON.parse(core.suggest(JSON.stringify(rules),JSON.stringify(ticks),w,h));
-    const paths=meta.paths.filter(p=>inside(p.box) && (p.box[2]-p.box[0])>(rect.r-rect.l)*.18 && (p.segs.length>1 || p.box[3]-p.box[1]>.5))
-      .sort((a,b)=>b.segs.length-a.segs.length || b.id-a.id)
-      .map(p=>({...p,segs:p.segs.map(shift)}));
+    const index=new Map(meta.paths.map(p=>[p.id,p]));
+    const summary=meta.paths.map(({id,box,segs})=>({id,box,count:segs.length}));
+    const input=JSON.stringify({rect,rules:meta.rules,lines:meta.lines,paths:summary});
+    const {frame,ids,error}=JSON.parse(core.select_region(input,scale,w,h));
+    if(error)throw Error(error);
+    const paths=ids.map(id=>{
+      const p=index.get(id);
+      return {...p,segs:p.segs.map(s=>core.project_segment(s,rect.l,rect.t,scale))};
+    });
     return {frame,paths}
   }
-  return {inspect,render,exportSVG,selection,align,viewSize};
+  return {inspect,render,exportSVG,selection,viewSize};
 }

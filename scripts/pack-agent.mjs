@@ -27,4 +27,4 @@ write(base+'render-check.mjs',read('scripts/render-check.mjs','utf8')
   .replace("'@resvg/resvg-wasm'","'./resvg.mjs'")
   .replace("'@resvg/resvg-wasm/index_bg.wasm'","'./resvg.wasm'")
   .replace("'resvg-wasm/core/resvg_wasm'","'./resvg_wasm.cjs'")
-  .replace('../dist/runtime.mjs','./runtime.mjs'));
+  .replaceAll('../dist/','./'));

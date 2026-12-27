@@ -1,3 +1,4 @@
+import evaluation from '../dist/evaluation.cjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import m from '../dist/runtime.mjs';
@@ -19,20 +20,9 @@ for(const [n,expected] of truth.entries()){
   // optional tick detector abstains, and record abstentions separately.
   const cfg={frame,color:path.color,tolerance:65,anchors:[],masks:[]};
   const ans=JSON.parse(core.inspect_trace(v.data,v.w,v.h,JSON.stringify(cfg),JSON.stringify(path.segs)));
-  const errors=[];let covered=0,leaked=0;
-  for(const s of ans.report.samples){
-    if(expected.style==='covered' && s.x>=3.05 && s.x<=3.95){
-      covered++;
-      if(s.value!==undefined)leaked++;
-    }
-    if(s.value!==undefined){
-      const normalized=expected.log?Math.log10(s.value)/3:s.value/100;
-      const y=.5+.19*Math.sin(s.x*1.4)+.08*Math.cos(s.x*2.1);
-      errors.push(Math.abs(normalized-y))
-    }
-  }
-  summary.push({...expected,calibrated,accepted:errors.length,columns:ans.report.samples.length,covered,leaked,
-    max:Math.max(...errors),sumAbs:errors.reduce((a,b)=>a+b,0)});
+  const score=JSON.parse(evaluation.matrix_score(JSON.stringify(ans.report.samples),expected.log,expected.style==='covered'));
+  assert(!score.error,score.error);
+  summary.push({...expected,calibrated,...score});
   page.destroy()
 }
 doc.destroy();

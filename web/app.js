@@ -9,7 +9,6 @@ const show=(id,visible)=>$(id).hidden=!visible;
 const pause=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
 const ctx=c=>c.getContext('2d',{willReadFrequently:true});
-const count=(s,regex)=>(s.match(regex)||[]).length;
 const canvas=(w,h)=>{const c=make('canvas');c.width=w;c.height=h;return c};
 const viewCanvas=v=>{const c=canvas(v.w,v.h);ctx(c).putImageData(new ImageData(v.data,v.w,v.h),0,0);return c};
 const bytes=c=>ctx(c).getImageData(0,0,c.width,c.height).data;
@@ -131,7 +130,8 @@ async function choose(i,tab) {
   $('paths').replaceChildren(new Option('仅使用可见像素','-1'));
   paths.forEach((p,i)=>$('paths').add(new Option('路径 '+p.id+' · '+hex(p.color)+(p.dashed?' · 虚线':''),String(i))));
   sel=paths.length?0:-1;auto=!!frame;
-  cfg={frame:frame||{left:0,top:0,right:raw.width-1,bottom:raw.height-1,x0:0,x1:raw.width-1,y0:0,y1:raw.height-1,log_x:false,log_y:false},color:paths[0]?.color??0x205cde,tolerance:65,masks:[],anchors:[]};
+  cfg=JSON.parse(core.initial_settings(raw.width,raw.height,JSON.stringify(frame),paths[0]?.color??0x205cde));
+  if(cfg.error)throw Error(cfg.error);
   const prior=saved.get(key());
   if(prior){
     ({cfg,sel,auto,history}=structuredClone(prior));
@@ -172,9 +172,9 @@ function analyze() {
   if(data.error)throw Error(data.error);
   result=data;
   const {samples,accepted,review,missing}=result.report;
-  runs=data.ranges.map(r=>({start:r.first_column-cfg.frame.left,end:r.last_column-cfg.frame.left,status:r.status}));
-  for(const r of runs)if(r.start===0||r.end===samples.length-1)for(let i=r.start;i<=r.end;i++)samples[i].edge=true;
-  focus=runs.length?Math.floor((runs[0].start+runs[0].end)/2):Math.floor(samples.length/2);
+  runs=data.summary.intervals;
+  for(const r of runs)if(r.edge)for(let i=r.start;i<=r.end;i++)samples[i].edge=true;
+  focus=data.summary.focus;
   locked=false;
   const score=$('score');
   score.replaceChildren(make('b',(accepted/samples.length*100).toFixed(1)+'%'),make('small','  列通过筛选'));
@@ -258,7 +258,7 @@ function viewMode(v) {
   txt('hint',({source:'当前选区的原始渲染。',output:'当前 SVG 在浏览器中的实际回渲结果。',diff:'深蓝表示相同，橙色越亮表示差异越大。'})[v]);
 }
 function describe(svg) {
-  return {paths:count(svg,/<path\b/g),images:count(svg,/<image\b/g),uses:count(svg,/<use\b/g),bytes:enc.encode(svg).length}
+  return {...JSON.parse(core.describe_svg(svg)),bytes:enc.encode(svg).length}
 }
 async function convert(){
   const method=methodInfo();
@@ -330,13 +330,15 @@ async function restore(file) {
   const d=JSON.parse(dec.decode(archive['audit.json']));
   if(d.version!==1||!archive['figure.png'])throw Error('无法识别的复核包');
   if(!Array.isArray(d.report?.samples)||d.report.samples.length>8192||!archive['samples.csv'])throw Error('复核包内容不完整');
-  if(d.imageHash!==await digest(archive['figure.png']) || d.csvHash!==await digest(archive['samples.csv']))throw Error('图像或 CSV 与导出时的校验值不同');
+  const filtered=archive['accepted.svg'];
+  const {imageHash,csvHash,svgHash}=d;
+  const actual={imageHash:await digest(archive['figure.png']),csvHash:await digest(archive['samples.csv']),svgHash:filtered?await digest(filtered):undefined};
+  if(!core.same_files(JSON.stringify({imageHash,csvHash,svgHash}),JSON.stringify(actual)))throw Error('图像、CSV 或 SVG 与导出时的校验值不同');
   const c=await asImage(new Blob([archive['figure.png']]));
   if(c.width!==d.width||c.height!==d.height)throw Error('图像尺寸不匹配');
   const replay=JSON.parse(core.inspect_trace(bytes(c),c.width,c.height,JSON.stringify(d.settings),JSON.stringify(d.path?.segs||[])));
   if(replay.error)throw Error(replay.error);
-  const filtered=archive['accepted.svg'];
-  if((filtered||d.svgHash)&&(!filtered||d.svgHash!==await digest(filtered)||replay.curve!==dec.decode(filtered)))throw Error('核对曲线 SVG 与重算结果不同');
+  if(filtered&&replay.curve!==dec.decode(filtered))throw Error('核对曲线 SVG 与重算结果不同');
   if(d.path && (!Number.isInteger(d.path.id)||!Array.isArray(d.path.segs)||!Number.isInteger(d.path.color)))throw Error('路径字段不完整');
   const sourceName=typeof d.source==='string'?d.source.slice(0,120):'figure.png';
   await load(archive['figure.png'],'复核 · '+sourceName,false);
@@ -344,8 +346,7 @@ async function restore(file) {
   paths=d.path?[d.path]:[];cfg=d.settings;sel=d.path?0:-1;auto=false;mode='replay';
   if(d.path)$('paths').add(new Option('原始路径 '+d.path.id,'0'));
   analyze();
-  const stripped=d.report.samples.map(({edge,...s})=>s);
-  const same=JSON.stringify(replay.report)===JSON.stringify({...d.report,samples:stripped}) && replay.csv===dec.decode(archive['samples.csv']);
+  const same=core.same_report(JSON.stringify(d.report),JSON.stringify(replay.report)) && replay.csv===dec.decode(archive['samples.csv']);
   message(same?'重算完成，判定和值与包内记录一致':'重算结果与包内记录不同，请核对。');
 }
 function update(fn) {
@@ -380,13 +381,16 @@ $('chart').onpointermove=e=>{
 };
 $('chart').onpointerup=e=>{
   if(!drag||activeTab!=='audit')return;
-  const [x,y]=coords(e,$('chart'),raw.width,raw.height),b=byPoint(drag,[x,y]);drag=null;
+  const [x,y]=coords(e,$('chart'),raw.width,raw.height),[x0,y0]=drag;drag=null;
   if(tool==='look'){focus=clamp(x-cfg.frame.left,0,result.report.samples.length-1);locked=!locked;drawTrace();return}
   update(()=>{
     if(tool==='color'){const [r,g,b]=ctx(raw).getImageData(x,y,1,1).data;cfg.color=r*65536+g*256+b}
-    if(tool==='mask')cfg.masks.push(b);
-    if(tool==='point'){cfg.anchors=cfg.anchors.filter(p=>p.x!==x);cfg.anchors.push({x,y})}
-    if(tool==='frame'){Object.assign(cfg.frame,b);auto=false}
+    else {
+      const next=JSON.parse(core.edit_settings(JSON.stringify(cfg),tool,x0,y0,x,y,raw.width,raw.height));
+      if(next.error)throw Error(next.error);
+      cfg=next;
+      if(tool==='frame')auto=false;
+    }
   });
   setTool('look');
 };

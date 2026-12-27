@@ -6,7 +6,8 @@ import {Resvg,initWasm} from '@resvg/resvg-wasm';
 import m from '../dist/runtime.mjs';
 import {imageTools} from './pixels.mjs';
 await initWasm(readFileSync(new URL(import.meta.resolve('@resvg/resvg-wasm/index_bg.wasm'))));
-const {decodeImage,pngBytes}=imageTools(m);
+import engine from '../dist/engine.cjs';
+const {decodeImage,pngBytes}=imageTools(m,engine);
 
 function primary(svg,w,h){
   const ctx=new Resvg(svg,{background:'white',font:{loadSystemFonts:false}});

@@ -46,14 +46,19 @@ fn run_audit(
     let cfg = @plotweave.parse_settings(input)
     let result = @plotweave.audit(rgba, w, h, cfg, segments~)
     let lookup = match request {
-      Some(x) => result.query(x).to_json()
-      None => Json::null()
+      Some(x) => Some(result.query(x))
+      None => None
     }
+    let ranges = result.ranges()
     Json::object({
-      "query": lookup,
+      "query": match lookup {
+        Some(q) => q.to_json()
+        None => Json::null()
+      },
+      "summary": summarize(result, ranges, cfg.frame.left, lookup),
       "report": result.to_json(),
       "csv": ToJson::to_json(result.csv()),
-      "ranges": ToJson::to_json(result.ranges()),
+      "ranges": ToJson::to_json(ranges),
       "curve": ToJson::to_json(result.curve_svg(w, h, cfg.color)),
     }).stringify()
   } catch {
@@ -106,21 +111,6 @@ pub fn vectorize(
 pub fn metrics(a : Bytes, b : Bytes) -> String {
   @plotweave.compare_pixels(a, b).stringify() catch {
     @plotweave.Invalid(message) => error(message)
-  }
-}
-
-///|
-#export_name("suggest")
-pub fn suggest(lines : String, ticks : String, w : Int32, h : Int32) -> String {
-  try {
-    let a : Array[Array[Double]] = @json.from_json(@json.parse(lines))
-    let b : Array[Array[Double]] = @json.from_json(@json.parse(ticks))
-    match @plotweave.infer(a, b, w, h) {
-      Some(f) => f.to_json().stringify()
-      None => "null"
-    }
-  } catch {
-    _ => "null"
   }
 }
 

@@ -1,0 +1,12 @@
+import {
+  "moonbitlang/core/json",
+  "moonbitlang/core/math",
+}
+
+supported_targets = "+js"
+
+options(
+  link: { "js": { "format": "cjs" } },
+)
+
+pkgtype(kind: "foreign_library")
